@@ -55,6 +55,6 @@ class RegisterController extends Controller
 
         Auth::login($request->user() ?? User::where('email', $request->email)->first());
 
-        return redirect()->intended(url('/'));
+        return redirect()->intended(route('fields.index'));
     }
 }

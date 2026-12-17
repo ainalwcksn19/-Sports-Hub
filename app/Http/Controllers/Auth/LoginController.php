@@ -36,18 +36,10 @@ class LoginController extends Controller
         $user = Auth::user();
 
         if ($user->role === 'admin') {
-            if (Route::has('admin.dashboard')) {
-                return redirect()->route('admin.dashboard');
-            }
-
-            if (Route::has('admin.customers.index')) {
-                return redirect()->route('admin.customers.index');
-            }
-
-            return redirect(url('/'));
+            return redirect()->route('admin.dashboard');
         }
 
-        return redirect()->intended(url('/'));
+        return redirect()->intended(route('fields.index'));
     }
 
     public function logout(Request $request)
