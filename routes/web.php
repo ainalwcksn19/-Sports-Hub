@@ -11,7 +11,6 @@ use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Admin\CustomerController;
 
 // Controller lapangan
-use App\Http\Controllers\FieldController;
 use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 
 
@@ -19,26 +18,33 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 |--------------------------------------------------------------------------
 | Route Publik
 |--------------------------------------------------------------------------
-| Halaman yang dapat diakses tanpa harus login.
-| Meliputi beranda, katalog, dan detail lapangan.
+| Halaman yang dapat diakses tanpa login.
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', [FieldController::class, 'home'])
-    ->name('landing');
+// Halaman utama website
+Route::get('/', function () {
+    if (auth()->check() && auth()->user()->role === 'admin') {
+        return redirect()->route('admin.dashboard');
+    }
 
-Route::get('/fields', [FieldController::class, 'index'])
-    ->name('fields.index');
+    return redirect()->route('fields.index');
+})->name('landing');
 
-Route::get('/fields/{field}', [FieldController::class, 'show'])
-    ->name('fields.show');
+// Halaman katalog lapangan sementara
+Route::get('/fields', function () {
+    return view('placeholders.coming-soon', [
+        'module' => 'Lapangan',
+        'detail' => 'Katalog dan jadwal lapangan olahraga.',
+    ]);
+})->name('fields.index');
 
-// Redirect halaman home menuju beranda
+// Redirect menuju halaman utama
 Route::get('/home', function () {
     return redirect()->route('landing');
 })->name('home');
 
-// Halaman lokasi dan kontak (sementara)
+// Halaman lokasi dan kontak sementara
 Route::view('/lokasi-kontak', 'placeholders.coming-soon', [
     'layout' => 'layouts.app',
     'title' => 'Lokasi & Kontak · Sports Hub',
@@ -51,8 +57,8 @@ Route::view('/lokasi-kontak', 'placeholders.coming-soon', [
 |--------------------------------------------------------------------------
 | Route Autentikasi
 |--------------------------------------------------------------------------
-| Middleware guest memastikan halaman login dan register hanya dapat
-| diakses oleh pengguna yang belum login.
+| Halaman login dan register hanya dapat diakses oleh pengguna
+| yang belum login.
 |--------------------------------------------------------------------------
 */
 
@@ -75,7 +81,7 @@ Route::middleware('guest')->group(function () {
         ->name('register.post');
 });
 
-// Logout pengguna yang telah login
+// Logout pengguna
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
@@ -85,18 +91,16 @@ Route::post('/logout', [LoginController::class, 'logout'])
 |--------------------------------------------------------------------------
 | Route Dashboard Pengguna
 |--------------------------------------------------------------------------
-| Mengarahkan pengguna ke halaman yang sesuai berdasarkan role.
+| Mengarahkan pengguna berdasarkan role masing-masing.
 |--------------------------------------------------------------------------
 */
 
 Route::get('/dashboard', function () {
 
-    // Admin diarahkan ke dashboard admin
     if (auth()->user()->role === 'admin') {
         return redirect()->route('admin.dashboard');
     }
 
-    // Pelanggan diarahkan ke katalog lapangan
     return redirect()->route('fields.index');
 })->middleware('auth')->name('dashboard');
 
@@ -105,8 +109,7 @@ Route::get('/dashboard', function () {
 |--------------------------------------------------------------------------
 | Route Profil Pelanggan
 |--------------------------------------------------------------------------
-| Hanya dapat diakses oleh pengguna yang telah login dan memiliki
-| role pelanggan.
+| Hanya dapat diakses oleh pengguna dengan role pelanggan.
 |--------------------------------------------------------------------------
 */
 
@@ -119,11 +122,11 @@ Route::middleware(['auth', 'role:pelanggan'])
         Route::get('/profile', [ProfileController::class, 'show'])
             ->name('profile');
 
-        // Memperbarui data profil pelanggan
+        // Memperbarui profil pelanggan
         Route::put('/profile', [ProfileController::class, 'update'])
             ->name('profile.update');
 
-        // Memperbarui password pelanggan
+        // Mengubah password pelanggan
         Route::put('/password', [ProfileController::class, 'updatePassword'])
             ->name('password.update');
     });
@@ -133,14 +136,12 @@ Route::middleware(['auth', 'role:pelanggan'])
 |--------------------------------------------------------------------------
 | Route Reservasi Pelanggan
 |--------------------------------------------------------------------------
-| Halaman riwayat dan pengelolaan reservasi milik pelanggan.
-| Masih menggunakan placeholder karena modul reservasi belum selesai.
+| Placeholder halaman reservasi milik pelanggan.
 |--------------------------------------------------------------------------
 */
 
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
-    // Halaman Reservasi Saya
     Route::get('/reservations', function () {
         return view('placeholders.coming-soon', [
             'module' => 'Reservasi Saya',
@@ -154,11 +155,7 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 |--------------------------------------------------------------------------
 | Route Admin
 |--------------------------------------------------------------------------
-| Seluruh route dalam group ini hanya dapat diakses oleh pengguna
-| yang telah login dan memiliki role admin.
-|
-| Prefix URL  : /admin
-| Prefix nama : admin.
+| Seluruh halaman admin menggunakan middleware auth dan role admin.
 |--------------------------------------------------------------------------
 */
 
@@ -167,14 +164,7 @@ Route::middleware(['auth', 'role:admin'])
     ->name('admin.')
     ->group(function () {
 
-        /*
-        |--------------------------------------------------------------------------
-        | Dashboard Admin
-        |--------------------------------------------------------------------------
-        | Masih menggunakan placeholder.
-        |--------------------------------------------------------------------------
-        */
-
+        // Dashboard admin
         Route::get('/dashboard', function () {
             return view('placeholders.coming-soon', [
                 'layout' => 'layouts.admin',
@@ -184,39 +174,16 @@ Route::middleware(['auth', 'role:admin'])
         })->name('dashboard');
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | CRUD Pelanggan
-        |--------------------------------------------------------------------------
-        | Mengelola data pelanggan yang sudah terdaftar maupun walk-in.
-        | Method show belum digunakan karena belum diimplementasikan.
-        |--------------------------------------------------------------------------
-        */
-
+        // CRUD pelanggan
         Route::resource('customers', CustomerController::class)
             ->except(['show']);
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | CRUD Lapangan
-        |--------------------------------------------------------------------------
-        | Mengelola data lapangan, meliputi index, create, store,
-        | show, edit, update, dan destroy.
-        |--------------------------------------------------------------------------
-        */
-
+        // CRUD lapangan
         Route::resource('fields', AdminFieldController::class);
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | Modul Peralatan
-        |--------------------------------------------------------------------------
-        | Placeholder untuk modul peralatan yang dikerjakan anggota lain.
-        |--------------------------------------------------------------------------
-        */
-
+        // Placeholder modul peralatan
         Route::get('/equipments', function () {
             return view('placeholders.coming-soon', [
                 'layout' => 'layouts.admin',
@@ -226,14 +193,7 @@ Route::middleware(['auth', 'role:admin'])
         })->name('equipments.index');
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | Modul Reservasi
-        |--------------------------------------------------------------------------
-        | Placeholder untuk pengelolaan reservasi oleh admin.
-        |--------------------------------------------------------------------------
-        */
-
+        // Placeholder modul reservasi
         Route::get('/reservations', function () {
             return view('placeholders.coming-soon', [
                 'layout' => 'layouts.admin',
@@ -243,14 +203,7 @@ Route::middleware(['auth', 'role:admin'])
         })->name('reservations.index');
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | Modul Pembayaran
-        |--------------------------------------------------------------------------
-        | Placeholder untuk pemantauan transaksi pembayaran oleh admin.
-        |--------------------------------------------------------------------------
-        */
-
+        // Placeholder modul pembayaran
         Route::get('/payments', function () {
             return view('placeholders.coming-soon', [
                 'layout' => 'layouts.admin',
