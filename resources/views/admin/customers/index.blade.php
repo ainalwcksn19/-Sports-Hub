@@ -9,17 +9,6 @@
             </a>
         </div>
 
-        @if (session('success'))
-            <div class="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded mb-4">
-                {{ session('success') }}
-            </div>
-        @endif
-        @if (session('error'))
-            <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded mb-4">
-                {{ session('error') }}
-            </div>
-        @endif
-
         <form method="GET" class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
