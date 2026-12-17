@@ -2,15 +2,22 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    // Menguji pengalihan halaman utama ke katalog lapangan
-    public function test_home_redirects_to_fields(): void
+    use RefreshDatabase;
+
+    // Menguji apakah halaman beranda dapat diakses
+    public function test_home_page_can_be_accessed(): void
     {
+        $this->withoutVite();
+
         $response = $this->get('/');
 
-        $response->assertRedirect(route('fields.index'));
+        $response->assertStatus(200);
+
+        $response->assertViewIs('home');
     }
 }

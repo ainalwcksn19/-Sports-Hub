@@ -11,6 +11,7 @@ use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Admin\CustomerController;
 
 // Controller lapangan
+use App\Http\Controllers\FieldController;
 use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 
 
@@ -18,26 +19,21 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 |--------------------------------------------------------------------------
 | Route Publik
 |--------------------------------------------------------------------------
-| Halaman yang dapat diakses tanpa login.
+| Halaman yang dapat diakses tanpa melakukan login.
 |--------------------------------------------------------------------------
 */
 
-// Halaman utama website
-Route::get('/', function () {
-    if (auth()->check() && auth()->user()->role === 'admin') {
-        return redirect()->route('admin.dashboard');
-    }
+// Halaman beranda
+Route::get('/', [FieldController::class, 'home'])
+    ->name('landing');
 
-    return redirect()->route('fields.index');
-})->name('landing');
+// Katalog lapangan
+Route::get('/fields', [FieldController::class, 'index'])
+    ->name('fields.index');
 
-// Halaman katalog lapangan sementara
-Route::get('/fields', function () {
-    return view('placeholders.coming-soon', [
-        'module' => 'Lapangan',
-        'detail' => 'Katalog dan jadwal lapangan olahraga.',
-    ]);
-})->name('fields.index');
+// Detail lapangan dan ketersediaan jadwal
+Route::get('/fields/{field}', [FieldController::class, 'show'])
+    ->name('fields.show');
 
 // Redirect menuju halaman utama
 Route::get('/home', function () {
