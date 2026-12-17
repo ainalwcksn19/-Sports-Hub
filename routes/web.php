@@ -93,14 +93,10 @@ Route::middleware(['auth'])->group(function () {
             ]);
         })->name('equipments.index');
 
-        Route::get('/reservations', function () {
-            return view('placeholders.coming-soon', [
-                'layout' => 'layouts.admin',
-                'module' => 'Data Reservasi',
-                'detail' => 'Data seluruh reservasi di sistem.',
-            ]);
-        })->name('reservations.index');
-
+        Route::resource(
+            'reservations',
+            \App\Http\Controllers\Admin\ReservationController::class
+        )->except(['show']);
         Route::get('/payments', function () {
             return view('placeholders.coming-soon', [
                 'layout' => 'layouts.admin',
