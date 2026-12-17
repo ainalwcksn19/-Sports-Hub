@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Reservation;
+use App\Models\Field;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -105,7 +106,7 @@ class ReservationController extends Controller
         $conflict = Reservation::query()
             ->where('field_id', $data['field_id'])
             ->whereDate('tanggal', $data['tanggal'])
-            ->where('status', '!=', 'batal')
+            ->whereIn('status', config('fields.blocking_statuses'))
             ->where('jam_mulai', '<', $data['jam_selesai'])
             ->where('jam_selesai', '>', $data['jam_mulai'])
             ->when($ignoreId, function ($query) use ($ignoreId) {
@@ -197,16 +198,28 @@ class ReservationController extends Controller
 
         DB::transaction(function () use ($data) {
 
-            // Mengunci lapangan selama transaksi
-            DB::table('fields')
-                ->where('id', $data['field_id'])
+            // Mengunci lapangan selama proses reservasi
+            $field = Field::query()
                 ->lockForUpdate()
-                ->first();
+                ->findOrFail($data['field_id']);
 
             if ($data['status'] !== 'batal') {
+
+                // Memastikan lapangan masih aktif
+                if ($field->status !== 'aktif') {
+                    throw ValidationException::withMessages([
+                        'field_id' => 'Lapangan sedang tidak aktif.',
+                    ]);
+                }
+
+                // Memeriksa jam operasional
+                $this->validateOperatingHours($data);
+
+                // Memeriksa bentrok jadwal
                 $this->validateNoConflict($data);
             }
 
+            // Menghitung biaya berdasarkan tarif lapangan
             $data['total_biaya'] = $this->totalBiaya(
                 $data['field_id'],
                 $data['jam_mulai'],
@@ -243,17 +256,75 @@ class ReservationController extends Controller
             'tanggal' => 'required|date',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
+
             'status' => [
                 'required',
-                Rule::in(['dipesan', 'selesai', 'batal'])
+                Rule::in([
+                    'dipesan',
+                    'selesai',
+                    'batal',
+                ]),
             ],
         ]);
 
-        $reservation->update($data);
+        DB::transaction(function () use ($data, $reservation) {
+
+            // Mengunci lapangan yang digunakan
+            $field = Field::query()
+                ->lockForUpdate()
+                ->findOrFail($data['field_id']);
+
+            // Memeriksa apakah jadwal mengalami perubahan
+            $scheduleChanged =
+                (int) $reservation->field_id !== (int) $data['field_id'] ||
+                $reservation->tanggal->format('Y-m-d') !== $data['tanggal'] ||
+                substr($reservation->jam_mulai, 0, 5) !== $data['jam_mulai'] ||
+                substr($reservation->jam_selesai, 0, 5) !== $data['jam_selesai'];
+
+            if ($data['status'] !== 'batal') {
+
+                // Mencegah pemindahan jadwal ke lapangan nonaktif
+                if (
+                    $field->status !== 'aktif' &&
+                    (
+                        $scheduleChanged ||
+                        $reservation->status === 'batal'
+                    )
+                ) {
+                    throw ValidationException::withMessages([
+                        'field_id' => 'Lapangan sedang tidak aktif.',
+                    ]);
+                }
+
+                if ($scheduleChanged) {
+                    $this->validateOperatingHours($data);
+                }
+
+                // Memeriksa bentrok tanpa menghitung reservasi sendiri
+                $this->validateNoConflict(
+                    $data,
+                    $reservation->id
+                );
+            }
+
+            // Menghitung ulang biaya jika jadwal berubah
+            if ($scheduleChanged) {
+                $data['total_biaya'] = $this->totalBiaya(
+                    $data['field_id'],
+                    $data['jam_mulai'],
+                    $data['jam_selesai']
+                );
+            }
+
+            $reservation->update($data);
+        });
 
         return redirect()
             ->route('admin.reservations.index')
-            ->with('error', 'Data lapangan belum tersedia.');
+            ->with(
+                'success',
+                'Reservasi berhasil diperbarui!'
+            );
     }
 
     // DELETE: Menghapus reservasi
@@ -264,5 +335,37 @@ class ReservationController extends Controller
         return redirect()
             ->route('admin.reservations.index')
             ->with('success', 'Reservasi berhasil dihapus!');
+    }
+
+    private function validateOperatingHours(array $data): void
+    {
+        $opening = sprintf(
+            '%02d:00',
+            config('fields.opening_hour')
+        );
+
+        $closing = sprintf(
+            '%02d:00',
+            config('fields.closing_hour')
+        );
+
+        if (
+            $data['jam_mulai'] < $opening ||
+            $data['jam_selesai'] > $closing
+        ) {
+            throw ValidationException::withMessages([
+                'jam_mulai' => "Reservasi harus berada dalam jam operasional {$opening} - {$closing}.",
+            ]);
+        }
+
+        // Jadwal menggunakan kelipatan satu jam
+        if (
+            substr($data['jam_mulai'], 3, 2) !== '00' ||
+            substr($data['jam_selesai'], 3, 2) !== '00'
+        ) {
+            throw ValidationException::withMessages([
+                'jam_mulai' => 'Jadwal reservasi harus menggunakan kelipatan satu jam.',
+            ]);
+        }
     }
 }

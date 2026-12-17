@@ -25,8 +25,15 @@ class Reservation extends Model
         ];
     }
 
+    // Relasi reservasi dengan pelanggan
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    // Relasi reservasi dengan lapangan
+    public function field(): BelongsTo
+    {
+        return $this->belongsTo(Field::class);
     }
 }
