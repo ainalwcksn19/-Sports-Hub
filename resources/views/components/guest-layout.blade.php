@@ -4,75 +4,117 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? config('app.name', 'Sports Hub') }}</title>
+    <title>{{ $title ?? config('app.name', 'SportHub') }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-gray-50">
+<body class="min-h-screen bg-white text-neutral-950 antialiased" style="font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;">
 
-    <div class="min-h-screen flex flex-col lg:flex-row bg-gray-50">
+    <div class="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white text-neutral-950 antialiased">
 
-        <!-- Kolom Kiri: Visual & Branding (hidden di mobile) -->
-        <div class="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-700 to-blue-600 text-white p-8 lg:p-12 flex flex-col justify-between">
-            <div class="space-y-8">
-                <div class="flex items-center gap-3">
-                    <svg class="w-8 h-8 bg-white/20 rounded-lg p-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
-                    </svg>
-                    <div>
-                        <h1 class="text-2xl font-bold tracking-tight">{{ config('app.name', 'GOR Arena') }}</h1>
-                        <p class="text-blue-100 text-sm">Sistem Reservasi Lapangan Olahraga</p>
-                    </div>
-                </div>
+        <!-- Panel Kiri: Visual & Branding (desktop) -->
+        <aside class="hidden lg:flex relative flex-col justify-between p-12 bg-[#0A0A0A] text-white overflow-hidden">
+            <!-- Lapisan Foto Latar Blur Menyatu -->
+        @if (file_exists(public_path('images/auth-bg.jpg')))
+            <img src="{{ asset('images/auth-bg.jpg') }}" alt="" aria-hidden="true"
+                class="absolute inset-0 w-full h-full object-cover object-center opacity-100 pointer-events-none select-none" />
+        @endif
+            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-br from-[#0A0A0A]/90 via-[#0A0A0A]/65 to-[#0A0A0A]/95 pointer-events-none"></div>
+            <div aria-hidden="true" class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(250,204,21,0.16),transparent_55%)] pointer-events-none"></div>
+            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-[#0A0A0A]/50 pointer-events-none"></div>
 
-                <div>
-                    <p class="text-blue-200 text-lg leading-relaxed">
-                        Tempat terbaik untuk menyewa lapangan olahraga favoritmu. Jadwal real-time, sewa peralatan lengkap, dan pembayaran praktis.
-                    </p>
-                </div>
+            <!-- Konten Atas: Wordmark SportHub -->
+            <div class="relative z-10">
+                <a href="{{ Route::has('fields.index') ? route('fields.index') : url('/') }}" class="inline-block focus:outline-none">
+                    @if (file_exists(public_path('images/logo-sporthub.png')))
+                        <img src="{{ asset('images/logo-sporthub.png') }}" alt="SportHub" class="h-11 w-auto object-contain" />
+                    @else
+                        <span class="inline-block text-4xl font-black italic tracking-tight leading-none select-none" style="font-family: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;">
+                            <span class="text-white">Sport</span><span class="text-[#FACC15]">Hub</span>
+                        </span>
+                    @endif
+                </a>
+                <p class="mt-1.5 text-sm text-neutral-400">Sistem Reservasi Lapangan Olahraga</p>
+            </div>
 
-                <div class="flex flex-wrap gap-3">
-                    <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 text-blue-100 text-xs font-medium border border-white/10 backdrop-blur-sm">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            <!-- Konten Tengah: Deskripsi & Pill Badge -->
+            <div class="relative z-10 my-auto max-w-lg">
+                <p class="text-lg leading-relaxed text-neutral-200">
+                    Tempat terbaik untuk menyewa lapangan olahraga favoritmu. Jadwal real-time, sewa peralatan lengkap, dan pembayaran praktis.
+                </p>
+
+                <div class="mt-6 flex flex-wrap items-center gap-3">
+                    <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0A0A0A]/75 border border-yellow-400/40 backdrop-blur-sm text-xs font-medium text-white">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4 shrink-0 text-[#FACC15]" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
                         </svg>
                         Jadwal Real-Time
                     </span>
-                    <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 text-blue-100 text-xs font-medium border border-white/10 backdrop-blur-sm">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0A0A0A]/75 border border-yellow-400/40 backdrop-blur-sm text-xs font-medium text-white">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4 shrink-0 text-[#FACC15]" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 0 0 0 18M3.6 9h16.8M3.6 15h16.8" />
                         </svg>
                         Sewa Peralatan
                     </span>
-                    <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 text-blue-100 text-xs font-medium border border-white/10 backdrop-blur-sm">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                    <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0A0A0A]/75 border border-yellow-400/40 backdrop-blur-sm text-xs font-medium text-white">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4 shrink-0 text-[#FACC15]" aria-hidden="true">
+                            <rect x="2.5" y="5.5" width="19" height="13" rx="2.5" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 10h19M6.5 14.5h4" />
                         </svg>
                         Pembayaran Praktis
                     </span>
                 </div>
             </div>
 
-            <div class="mt-8">
-                <p class="text-blue-200/70 text-xs uppercase tracking-widest font-semibold">
-                    &copy; {{ date('Y') }} {{ config('app.name', 'GOR Arena') }} — Hak Cipta Dilindungi
+            <!-- Konten Bawah: Copyright -->
+            <div class="relative z-10">
+                <p class="text-xs tracking-wider uppercase text-neutral-500">
+                    &copy; {{ date('Y') }} SPORTHUB &mdash; HAK CIPTA DILINDUNGI
                 </p>
             </div>
-        </div>
+        </aside>
 
-        <!-- Kolom Kanan: Form Autentikasi -->
-        <div class="w-full lg:w-1/2 bg-white flex flex-col justify-between p-6 sm:p-12">
-            <div class="flex justify-between items-start mb-8">
-                <div>
-                    <a href="{{ Route::has('home') ? route('home') : url('/') }}" class="text-sm text-gray-500 hover:text-blue-600 transition-colors flex items-center gap-1">
-                        ← Kembali ke Beranda
-                    </a>
+        <!-- Panel Kanan: Form Autentikasi -->
+        <main class="flex flex-col min-h-screen bg-white px-6 py-8 sm:px-10 lg:px-16">
+            <!-- Header Ringkas Mobile -->
+            <div class="lg:hidden mb-6 -mx-6 -mt-8 px-6 py-5 bg-[#0A0A0A] sm:-mx-10 sm:px-10">
+                <a href="{{ Route::has('fields.index') ? route('fields.index') : url('/') }}" class="inline-block focus:outline-none">
+                    @if (file_exists(public_path('images/logo-sporthub.png')))
+                        <img src="{{ asset('images/logo-sporthub.png') }}" alt="SportHub" class="h-9 w-auto object-contain" />
+                    @else
+                        <span class="inline-block text-3xl font-black italic tracking-tight leading-none select-none" style="font-family: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;">
+                            <span class="text-white">Sport</span><span class="text-[#FACC15]">Hub</span>
+                        </span>
+                    @endif
+                </a>
+                <p class="mt-1 text-xs text-neutral-400">Sistem Reservasi Lapangan Olahraga</p>
+            </div>
+
+            <!-- Tautan Kembali -->
+            <div>
+                <a href="{{ Route::has('fields.index') ? route('fields.index') : url('/') }}"
+                   class="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-600 hover:text-neutral-950 transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4 shrink-0" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                    </svg>
+                    <span>Kembali ke Lapangan</span>
+                </a>
+            </div>
+
+            <!-- Pembungkus Form Terpusat -->
+            <div class="flex-1 flex items-center justify-center py-8">
+                <div class="w-full max-w-md">
+                    @hasSection('content')
+                        @yield('content')
+                    @else
+                        {{ $slot ?? '' }}
+                    @endif
                 </div>
             </div>
-
-            <div class="max-w-md w-full mx-auto">
-                {{ $slot }}
-            </div>
-        </div>
+        </main>
 
     </div>
 
