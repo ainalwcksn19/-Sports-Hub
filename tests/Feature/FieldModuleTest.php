@@ -7,6 +7,8 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class FieldModuleTest extends TestCase
@@ -24,23 +26,47 @@ class FieldModuleTest extends TestCase
     // Membuat data contoh lapangan
     private function createField(array $attributes = []): Field
     {
-        return Field::create(array_merge([
+        $field = new Field(array_merge([
             'nama' => 'Futsal Court A',
             'jenis' => 'Futsal',
             'tarif_per_jam' => 100000,
             'status' => 'aktif',
         ], $attributes));
+
+        $field->save();
+
+        return $field;
+    }
+
+    // Membuat akun pengguna untuk pengujian
+    private function createUser(string $role = 'pelanggan'): User
+    {
+        $user = new User([
+            'name' => 'Pengguna Test',
+            'email' => Str::uuid() . '@example.com',
+            'password' => Hash::make('password123'),
+            'role' => $role,
+        ]);
+
+        $user->save();
+
+        return $user;
     }
 
     // Membuat akun admin untuk pengujian
     private function createAdmin(): User
     {
-        return User::factory()->create([
-            'role' => 'admin',
-        ]);
+        return $this->createUser('admin');
     }
 
-    // Menguji halaman katalog
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pengujian Halaman Publik
+    |--------------------------------------------------------------------------
+    */
+
+    // Menguji halaman katalog lapangan
     public function test_guest_can_view_field_catalog(): void
     {
         $this->createField();
@@ -52,7 +78,7 @@ class FieldModuleTest extends TestCase
         $response->assertSee('Futsal Court A');
     }
 
-    // Menguji lapangan nonaktif tidak ditampilkan
+    // Menguji lapangan nonaktif tidak ditampilkan pada katalog
     public function test_inactive_field_is_hidden(): void
     {
         $this->createField([
@@ -80,7 +106,7 @@ class FieldModuleTest extends TestCase
         $response->assertSee($field->nama);
     }
 
-    // Menguji detail lapangan nonaktif
+    // Menguji halaman detail lapangan nonaktif
     public function test_inactive_field_detail_returns_404(): void
     {
         $field = $this->createField([
@@ -91,7 +117,7 @@ class FieldModuleTest extends TestCase
             ->assertNotFound();
     }
 
-    // Menguji pencarian lapangan
+    // Menguji pencarian berdasarkan nama lapangan
     public function test_guest_can_search_fields(): void
     {
         $this->createField();
@@ -102,7 +128,9 @@ class FieldModuleTest extends TestCase
         ]);
 
         $response = $this->get(
-            route('fields.index', ['search' => 'Futsal'])
+            route('fields.index', [
+                'search' => 'Futsal',
+            ])
         );
 
         $response->assertOk();
@@ -121,7 +149,9 @@ class FieldModuleTest extends TestCase
         ]);
 
         $response = $this->get(
-            route('fields.index', ['jenis' => 'Badminton'])
+            route('fields.index', [
+                'jenis' => 'Badminton',
+            ])
         );
 
         $response->assertOk();
@@ -129,7 +159,14 @@ class FieldModuleTest extends TestCase
         $response->assertDontSee('Futsal Court A');
     }
 
-    // Menguji akses halaman admin
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pengujian CRUD Lapangan Admin
+    |--------------------------------------------------------------------------
+    */
+
+    // Menguji admin dapat melihat daftar lapangan
     public function test_admin_can_view_fields(): void
     {
         $admin = $this->createAdmin();
@@ -143,7 +180,7 @@ class FieldModuleTest extends TestCase
         $response->assertSee('Futsal Court A');
     }
 
-    // Menguji penambahan lapangan
+    // Menguji admin dapat menambahkan lapangan
     public function test_admin_can_create_field(): void
     {
         $admin = $this->createAdmin();
@@ -163,10 +200,12 @@ class FieldModuleTest extends TestCase
         $this->assertDatabaseHas('fields', [
             'nama' => 'Voli Court A',
             'jenis' => 'Voli',
+            'tarif_per_jam' => 75000,
+            'status' => 'aktif',
         ]);
     }
 
-    // Menguji pembaruan lapangan
+    // Menguji admin dapat memperbarui data lapangan
     public function test_admin_can_update_field(): void
     {
         $admin = $this->createAdmin();
@@ -192,7 +231,7 @@ class FieldModuleTest extends TestCase
         ]);
     }
 
-    // Menguji penghapusan lapangan
+    // Menguji admin dapat menghapus lapangan
     public function test_admin_can_delete_field(): void
     {
         $admin = $this->createAdmin();
@@ -211,7 +250,7 @@ class FieldModuleTest extends TestCase
         ]);
     }
 
-    // Menguji validasi input
+    // Menguji validasi input data lapangan
     public function test_invalid_field_data_is_rejected(): void
     {
         $admin = $this->createAdmin();
@@ -231,19 +270,31 @@ class FieldModuleTest extends TestCase
         ]);
     }
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pengujian Hak Akses
+    |--------------------------------------------------------------------------
+    */
+
     // Menguji pelanggan tidak dapat mengakses halaman admin
     public function test_customer_cannot_access_admin_fields(): void
     {
-        $customer = User::factory()->create([
-            'role' => 'pelanggan',
-        ]);
+        $customer = $this->createUser('pelanggan');
 
         $this->actingAs($customer)
             ->get(route('admin.fields.index'))
             ->assertForbidden();
     }
 
-    // Menguji API daftar lapangan
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pengujian REST API Lapangan
+    |--------------------------------------------------------------------------
+    */
+
+    // Menguji API hanya menampilkan lapangan aktif
     public function test_api_returns_active_fields(): void
     {
         $this->createField();
@@ -266,23 +317,36 @@ class FieldModuleTest extends TestCase
         );
     }
 
-    // Menguji API menolak tanggal yang tidak valid
+    // Menguji API menolak format tanggal yang tidak valid
     public function test_api_rejects_invalid_date(): void
     {
         $field = $this->createField();
 
-        $this->getJson(route('api.fields.slots', [
-            'field' => $field,
-            'date' => 'tanggal-salah',
-        ]))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['date']);
+        $response = $this->getJson(
+            route('api.fields.slots', [
+                'field' => $field,
+                'date' => 'tanggal-salah',
+            ])
+        );
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors(['date']);
     }
 
     // Menguji respons API sebelum modul reservasi tersedia
     public function test_slots_api_when_reservations_are_unavailable(): void
     {
-        if (Schema::hasTable('reservations')) {
+        // Lewati pengujian jika struktur reservasi sudah tersedia
+        if (
+            Schema::hasTable('reservations') &&
+            Schema::hasColumns('reservations', [
+                'field_id',
+                'tanggal',
+                'jam_mulai',
+                'jam_selesai',
+                'status',
+            ])
+        ) {
             $this->markTestSkipped(
                 'Modul reservasi sudah tersedia.'
             );
@@ -290,13 +354,17 @@ class FieldModuleTest extends TestCase
 
         $field = $this->createField();
 
-        $date = CarbonImmutable::now('Asia/Jakarta')
-            ->addDay()
-            ->toDateString();
+        $date = CarbonImmutable::now(
+            config('fields.timezone', 'Asia/Jakarta')
+        )->addDay()->toDateString();
 
-        $this->getJson(route('api.fields.slots', [
-            'field' => $field,
-            'date' => $date,
-        ]))->assertStatus(503);
+        $response = $this->getJson(
+            route('api.fields.slots', [
+                'field' => $field,
+                'date' => $date,
+            ])
+        );
+
+        $response->assertStatus(503);
     }
 }

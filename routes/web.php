@@ -1,6 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
+
+// Model pengguna
+use App\Models\User;
 
 // Controller autentikasi
 use App\Http\Controllers\Auth\LoginController;
@@ -87,16 +91,21 @@ Route::post('/logout', [LoginController::class, 'logout'])
 |--------------------------------------------------------------------------
 | Route Dashboard Pengguna
 |--------------------------------------------------------------------------
-| Mengarahkan pengguna berdasarkan role masing-masing.
+| Mengarahkan pengguna ke halaman sesuai dengan role masing-masing.
 |--------------------------------------------------------------------------
 */
 
 Route::get('/dashboard', function () {
 
-    if (auth()->user()->role === 'admin') {
+    // Mengambil pengguna yang sedang login
+    $user = Auth::user();
+
+    // Mengarahkan admin ke dashboard admin
+    if ($user instanceof User && $user->isAdmin()) {
         return redirect()->route('admin.dashboard');
     }
 
+    // Mengarahkan pelanggan ke katalog lapangan
     return redirect()->route('fields.index');
 })->middleware('auth')->name('dashboard');
 
@@ -118,7 +127,7 @@ Route::middleware(['auth', 'role:pelanggan'])
         Route::get('/profile', [ProfileController::class, 'show'])
             ->name('profile');
 
-        // Memperbarui profil pelanggan
+        // Memperbarui data profil pelanggan
         Route::put('/profile', [ProfileController::class, 'update'])
             ->name('profile.update');
 
@@ -132,12 +141,14 @@ Route::middleware(['auth', 'role:pelanggan'])
 |--------------------------------------------------------------------------
 | Route Reservasi Pelanggan
 |--------------------------------------------------------------------------
-| Placeholder halaman reservasi milik pelanggan.
+| Halaman riwayat reservasi milik pelanggan.
+| Sementara menggunakan placeholder.
 |--------------------------------------------------------------------------
 */
 
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
+    // Menampilkan halaman reservasi pelanggan
     Route::get('/reservations', function () {
         return view('placeholders.coming-soon', [
             'module' => 'Reservasi Saya',
@@ -151,7 +162,11 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 |--------------------------------------------------------------------------
 | Route Admin
 |--------------------------------------------------------------------------
-| Seluruh halaman admin menggunakan middleware auth dan role admin.
+| Seluruh halaman admin hanya dapat diakses oleh pengguna
+| yang telah login dan memiliki role admin.
+|
+| Prefix URL  : /admin
+| Prefix nama : admin.
 |--------------------------------------------------------------------------
 */
 
