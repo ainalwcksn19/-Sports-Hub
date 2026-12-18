@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen flex flex-col bg-[#F9FAFB] text-[#0A0A0A] antialiased" style="font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;">
+<body class="min-h-screen flex flex-col bg-[#F6F6F7] bg-[radial-gradient(#D4D4D8_1px,transparent_1px)] [background-size:20px_20px] text-[#0A0A0A] antialiased" style="font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;">
 
     <header class="sticky top-0 z-40 bg-white border-b border-gray-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between lg:grid lg:grid-cols-3 gap-4">
@@ -78,7 +78,7 @@
                 @else
                     @if (auth()->user()->role === 'pelanggan')
                         <a href="{{ route('customer.profile') }}" title="{{ auth()->user()->name }}"
-                           class="inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('customer.profile*') ? 'text-yellow-600 font-semibold' : 'text-[#0A0A0A] hover:text-yellow-600' }}">
+                           class="inline-flex items-center gap-1.5 text-sm whitespace-nowrap transition-colors {{ request()->routeIs('customer.profile*') ? 'text-[#CA8A04] font-semibold' : 'text-[#0A0A0A] hover:text-[#CA8A04] font-medium' }}">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0" aria-hidden="true">
                                 <circle cx="12" cy="8" r="4" />
                                 <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
@@ -148,7 +148,7 @@
                 @else
                     @if (auth()->user()->role === 'pelanggan')
                         <a href="{{ route('customer.profile') }}"
-                           class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('customer.profile*') ? 'bg-yellow-50 text-[#0A0A0A] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0A0A0A]' }}">
+                           class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('customer.profile*') ? 'bg-yellow-50 text-[#CA8A04] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-[#0A0A0A] hover:bg-gray-50 hover:text-[#CA8A04]' }}">
                             Profil Saya
                         </a>
                     @else
