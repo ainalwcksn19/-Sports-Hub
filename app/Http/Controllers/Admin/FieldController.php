@@ -113,13 +113,23 @@ class FieldController extends Controller
     private function validated(Request $request, ?Field $field = null): array
     {
         $nameRule = Rule::unique('fields', 'nama');
-        if ($field) $nameRule->ignore($field->id);
+
+        if ($field) {
+            $nameRule->ignore($field->id);
+        }
+
+        $request->merge([
+            'fasilitas' => $request->input('fasilitas', []),
+        ]);
 
         return $request->validate([
             'nama' => ['required', 'string', 'max:100', $nameRule],
             'jenis' => ['required', Rule::in(config('fields.types'))],
             'tarif_per_jam' => 'required|integer|min:1|max:9999999999',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'deskripsi' => 'nullable|string|max:2000',
+            'fasilitas' => 'array',
+            'fasilitas.*' => ['required', 'distinct', Rule::in(config('fields.facilities'))],
             'status' => 'required|in:aktif,nonaktif',
         ]);
     }

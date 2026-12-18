@@ -9,11 +9,22 @@ use Illuminate\Support\Facades\Storage;
 
 class Field extends Model
 {
-    protected $fillable = ['nama', 'jenis', 'tarif_per_jam', 'foto', 'status'];
+    protected $fillable = [
+        'nama',
+        'jenis',
+        'tarif_per_jam',
+        'foto',
+        'deskripsi',
+        'fasilitas',
+        'status',
+    ];
 
     protected function casts(): array
     {
-        return ['tarif_per_jam' => 'decimal:2'];
+        return [
+            'tarif_per_jam' => 'decimal:2',
+            'fasilitas' => 'array',
+        ];
     }
 
     public function scopeActive(Builder $query): Builder

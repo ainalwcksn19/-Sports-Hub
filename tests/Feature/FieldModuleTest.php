@@ -271,6 +271,20 @@ class FieldModuleTest extends TestCase
     }
 
 
+    public function test_field_detail_displays_information(): void
+    {
+        $field = $this->createField([
+            'deskripsi' => 'Lapangan futsal indoor.',
+            'fasilitas' => ['Area parkir', 'Toilet'],
+        ]);
+
+        $this->get(route('fields.show', $field))
+            ->assertOk()
+            ->assertSee('Lapangan futsal indoor.')
+            ->assertSee('Area parkir')
+            ->assertSee('Toilet');
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Pengujian Hak Akses
