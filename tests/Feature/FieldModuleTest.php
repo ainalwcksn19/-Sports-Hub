@@ -381,4 +381,32 @@ class FieldModuleTest extends TestCase
 
         $response->assertStatus(503);
     }
+
+    public function test_home_displays_field_catalog(): void
+    {
+        $this->createField([
+            'nama' => 'Futsal Court A',
+            'status' => 'aktif',
+        ]);
+
+        $this->createField([
+            'nama' => 'Lapangan Nonaktif',
+            'status' => 'nonaktif',
+        ]);
+
+        $this->get(route('landing'))
+            ->assertOk()
+            ->assertViewIs('fields.index')
+            ->assertSee('Futsal Court A')
+            ->assertDontSee('Lapangan Nonaktif');
+    }
+
+    public function test_admin_home_redirects_to_dashboard(): void
+    {
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin)
+            ->get(route('landing'))
+            ->assertRedirect(route('admin.dashboard'));
+    }
 }

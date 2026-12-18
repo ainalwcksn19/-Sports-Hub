@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 
 class FieldController extends Controller
 {
-    public function home()
+    public function home(Request $request)
     {
         $user = Auth::user();
 
@@ -18,12 +18,7 @@ class FieldController extends Controller
             return redirect()->route('admin.dashboard');
         }
 
-        $fields = Field::active()
-            ->latest('id')
-            ->take(3)
-            ->get();
-
-        return view('home', compact('fields'));
+        return $this->index($request);
     }
 
     public function index(Request $request)

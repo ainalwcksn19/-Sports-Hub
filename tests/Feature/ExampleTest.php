@@ -9,7 +9,6 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Menguji apakah halaman beranda dapat diakses
     public function test_home_page_can_be_accessed(): void
     {
         $this->withoutVite();
@@ -18,6 +17,6 @@ class ExampleTest extends TestCase
 
         $response->assertStatus(200);
 
-        $response->assertViewIs('home');
+        $response->assertViewIs('fields.index');
     }
 }
