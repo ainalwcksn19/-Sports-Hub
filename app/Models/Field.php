@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 
 class Field extends Model
 {
@@ -40,7 +39,7 @@ class Field extends Model
     public function getPhotoUrlAttribute(): string
     {
         return $this->foto
-            ? Storage::disk('public')->url($this->foto)
+            ? asset('storage/' . $this->foto)
             : asset('images/court-placeholder.svg');
     }
 }
