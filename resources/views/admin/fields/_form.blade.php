@@ -59,7 +59,7 @@
 
             @foreach (config('fields.facilities') as $facility)
                 <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="fasilitas[]" value="{{ $facility }}" @checked(in_array($facility, (array) old('fasilitas', $field->fasilitas ?? []))) class="h-4 w-4 accent-blue-600">
+                    <input type="checkbox" name="fasilitas[]" value="{{ $facility }}" @checked(in_array($facility, (array) old('fasilitas', $field->fasilitas ?? []))) class="h-4 w-4 accent-yellow-500">
 
                     {{ $facility }}
                 </label>
@@ -85,7 +85,7 @@
         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
     </div>
     <div class="flex flex-wrap gap-3 border-t border-gray-100 pt-5"><button
-            class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">{{ $editing ? 'Simpan Perubahan' : 'Simpan Lapangan' }}</button><a
+            class="rounded-lg bg-yellow-400 px-5 py-2.5 text-sm font-semibold text-white hover:bg-yellow-500">{{ $editing ? 'Simpan Perubahan' : 'Simpan Lapangan' }}</button><a
             href="{{ route('admin.fields.index') }}"
             class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm">Batal</a></div>
 </form>
