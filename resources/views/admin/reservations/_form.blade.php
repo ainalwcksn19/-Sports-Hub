@@ -131,6 +131,9 @@
         </div>
 
     </div>
+        <!-- Peralatan -->
+    <x-equipment-picker :equipments="$equipments" :held="$held" />
+
 
     <!-- Estimasi biaya -->
     <div class="bg-indigo-50 p-4 rounded-md">
@@ -145,7 +148,7 @@
         </h3>
 
         <p class="text-xs text-gray-500 mt-1">
-            Biaya dihitung berdasarkan tarif lapangan per jam.
+            Biaya = tarif lapangan per jam + tarif peralatan x jumlah.
         </p>
 
     </div>
@@ -188,49 +191,49 @@
 
 <!-- JavaScript menghitung biaya -->
 <script>
-
 document.addEventListener('DOMContentLoaded', function () {
 
     const field = document.getElementById('field_id');
     const mulai = document.getElementById('jam_mulai');
     const selesai = document.getElementById('jam_selesai');
     const output = document.getElementById('estimasi-biaya');
+    const items = document.querySelectorAll('[data-equipment-rate]');
+
+    // Total biaya peralatan: tarif x jumlah untuk tiap input
+    function biayaPeralatan() {
+        let total = 0;
+        items.forEach(function (input) {
+            total += Number(input.dataset.equipmentRate) * Number(input.value || 0);
+        });
+        return total;
+    }
 
     function hitungBiaya() {
+        const rate = Number(field.selectedOptions[0]?.dataset.rate || 0);
+        let biayaLapangan = 0;
 
-        const rate = Number(
-            field.selectedOptions[0]?.dataset.rate || 0
-        );
+        if (rate && mulai.value && selesai.value) {
+            const [jam1, menit1] = mulai.value.split(':').map(Number);
+            const [jam2, menit2] = selesai.value.split(':').map(Number);
+            const totalMenit = (jam2 * 60 + menit2) - (jam1 * 60 + menit1);
 
-        if (!rate || !mulai.value || !selesai.value) {
-            output.textContent = 'Rp 0';
-            return;
+            if (totalMenit <= 0) {
+                output.textContent = 'Jam tidak valid';
+                return;
+            }
+
+            biayaLapangan = rate * totalMenit / 60;
         }
-
-        const [jam1, menit1] = mulai.value.split(':').map(Number);
-        const [jam2, menit2] = selesai.value.split(':').map(Number);
-
-        const totalMenit =
-            (jam2 * 60 + menit2) -
-            (jam1 * 60 + menit1);
-
-        if (totalMenit <= 0) {
-            output.textContent = 'Jam tidak valid';
-            return;
-        }
-
-        const biaya = rate * totalMenit / 60;
 
         output.textContent = 'Rp ' +
-            new Intl.NumberFormat('id-ID').format(biaya);
+            new Intl.NumberFormat('id-ID').format(biayaLapangan + biayaPeralatan());
     }
 
     field.addEventListener('change', hitungBiaya);
     mulai.addEventListener('change', hitungBiaya);
     selesai.addEventListener('change', hitungBiaya);
+    items.forEach(function (input) { input.addEventListener('input', hitungBiaya); });
 
     hitungBiaya();
-
 });
-
 </script>

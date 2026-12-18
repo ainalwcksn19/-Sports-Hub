@@ -11,10 +11,32 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Models\Equipment;
+use App\Services\EquipmentStockService;
 
 class ReservationController extends Controller
 {
+        // Service stok disuntikkan otomatis oleh Laravel
+    public function __construct(private EquipmentStockService $stock)
+    {
+    }
+
+    // Daftar peralatan untuk komponen pilih peralatan
+    private function equipmentOptions()
+    {
+        return Equipment::orderBy('nama')->get();
+    }
+
+    // Aturan validasi input peralatan: equipment[ID] = jumlah
+    private function equipmentRules(): array
+    {
+        return [
+            'equipment' => 'nullable|array',
+            'equipment.*' => 'nullable|integer|min:0|max:1000',
+        ];
+    }
     // Menyesuaikan nama kolom tabel fields milik Anggota 2
+
     private function fieldConfig(): array
     {
         if (!Schema::hasTable('fields')) {
@@ -169,15 +191,16 @@ class ReservationController extends Controller
     }
 
     // CREATE: Form tambah reservasi
-    public function create()
+        public function create()
     {
         $customers = Customer::orderBy('nama')->get();
-
         $fields = $this->fields();
+        $equipments = $this->equipmentOptions();
+        $held = [];
 
         return view(
             'admin.reservations.create',
-            compact('customers', 'fields')
+            compact('customers', 'fields', 'equipments', 'held')
         );
     }
 
@@ -190,13 +213,14 @@ class ReservationController extends Controller
             'tanggal' => 'required|date',
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
-            'status' => [
-                'required',
-                Rule::in(['dipesan', 'selesai', 'batal'])
-            ],
-        ]);
+            'status' => ['required', Rule::in(['dipesan', 'selesai', 'batal'])],
+        ] + $this->equipmentRules());
 
-        DB::transaction(function () use ($data) {
+        // Pisahkan peralatan dari data reservasi
+        $items = $this->stock->normalize($data['equipment'] ?? null);
+        unset($data['equipment']);
+
+                DB::transaction(function () use ($data, $items) {
 
             // Mengunci lapangan selama proses reservasi
             $field = Field::query()
@@ -226,7 +250,16 @@ class ReservationController extends Controller
                 $data['jam_selesai']
             );
 
-            Reservation::create($data);
+            $reservation = Reservation::create($data);
+
+            // Reservasi batal tidak menahan stok
+            if ($data['status'] !== 'batal' && $items !== []) {
+                $equipmentCost = $this->stock->reserve($reservation, $items);
+
+                $reservation->update([
+                    'total_biaya' => $data['total_biaya'] + $equipmentCost,
+                ]);
+            }
         });
 
         return redirect()
@@ -235,22 +268,24 @@ class ReservationController extends Controller
     }
 
     // EDIT: Form ubah reservasi
-    public function edit(Reservation $reservation)
+        public function edit(Reservation $reservation)
     {
         $customers = Customer::orderBy('nama')->get();
-
         $fields = $this->fields();
+        $equipments = $this->equipmentOptions();
+        // Peralatan yang sedang ditahan reservasi ini
+        $held = $this->stock->heldQuantities($reservation);
 
         return view(
             'admin.reservations.edit',
-            compact('reservation', 'customers', 'fields')
+            compact('reservation', 'customers', 'fields', 'equipments', 'held')
         );
     }
 
     // UPDATE: Memperbarui reservasi
     public function update(Reservation $reservation, Request $request)
     {
-        $data = $request->validate([
+                $data = $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'field_id' => 'required|integer|exists:fields,id',
             'tanggal' => 'required|date',
@@ -265,9 +300,13 @@ class ReservationController extends Controller
                     'batal',
                 ]),
             ],
-        ]);
+        ] + $this->equipmentRules());
 
-        DB::transaction(function () use ($data, $reservation) {
+        // Pisahkan peralatan dari data reservasi
+        $items = $this->stock->normalize($data['equipment'] ?? null);
+        unset($data['equipment']);
+
+                DB::transaction(function () use ($data, $reservation, $items) {
 
             // Mengunci lapangan yang digunakan
             $field = Field::query()
@@ -308,13 +347,24 @@ class ReservationController extends Controller
             }
 
             // Menghitung ulang biaya jika jadwal berubah
-            if ($scheduleChanged) {
-                $data['total_biaya'] = $this->totalBiaya(
-                    $data['field_id'],
-                    $data['jam_mulai'],
-                    $data['jam_selesai']
-                );
+            // Biaya peralatan yang tercatat sebelum perubahan ini
+            $oldEquipmentCost = $this->stock->subtotal($reservation);
+
+            // Biaya lapangan: hitung ulang kalau jadwal berubah, kalau tidak ambil dari total lama
+            $fieldCost = $scheduleChanged
+                ? $this->totalBiaya($data['field_id'], $data['jam_mulai'], $data['jam_selesai'])
+                : (float) $reservation->total_biaya - $oldEquipmentCost;
+
+            if ($data['status'] === 'batal') {
+                // Dibatalkan: kembalikan stok (aman dipanggil berulang)
+                $this->stock->release($reservation);
+                $equipmentCost = $oldEquipmentCost;
+            } else {
+                // Aktif: ganti peralatan lama dengan pilihan terbaru
+                $equipmentCost = $this->stock->replace($reservation, $items);
             }
+
+            $data['total_biaya'] = round($fieldCost + $equipmentCost, 2);
 
             $reservation->update($data);
         });
@@ -330,7 +380,11 @@ class ReservationController extends Controller
     // DELETE: Menghapus reservasi
     public function destroy(Reservation $reservation)
     {
-        $reservation->delete();
+        DB::transaction(function () use ($reservation) {
+            // Kembalikan stok dulu, baru hapus reservasinya
+            $this->stock->release($reservation);
+            $reservation->delete();
+        });
 
         return redirect()
             ->route('admin.reservations.index')
