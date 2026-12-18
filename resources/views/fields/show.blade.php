@@ -15,6 +15,9 @@
           WIB
         </p>
       </div>
+
+      @include('fields._information')
+
     </section>
     <section id="field-slots" v-cloak data-api="{{ route('api.fields.slots', $field) }}"
       data-today="{{ now(config('fields.timezone'))->toDateString() }}" data-price="{{ $field->tarif_per_jam }}"

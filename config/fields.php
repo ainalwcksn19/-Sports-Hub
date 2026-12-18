@@ -12,6 +12,22 @@ return [
     'Tenis',
   ],
 
+  // Fasilitas
+  'facilities' => [
+    'Area parkir',
+    'Toilet',
+    'Ruang ganti',
+    'Lampu penerangan',
+    'Area tunggu',
+    'Tribun penonton',
+    'Loker',
+    'Kamar mandi',
+    'Wi-Fi',
+    'Kantin',
+    'Mushola',
+    'CCTV',
+  ],
+
   // Jam operasional lapangan
   'opening_hour' => 8,
   'closing_hour' => 22,
