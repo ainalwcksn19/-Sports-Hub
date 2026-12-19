@@ -21,6 +21,9 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 // Controller reservasi
 use App\Http\Controllers\Admin\ReservationController;
 
+// Controller EquipmentController
+use App\Http\Controllers\Admin\EquipmentController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -199,13 +202,11 @@ Route::middleware(['auth', 'role:admin'])
 
 
         // Placeholder modul peralatan
-        Route::get('/equipments', function () {
-            return view('placeholders.coming-soon', [
-                'layout' => 'layouts.admin',
-                'module' => 'Kelola Peralatan',
-                'detail' => 'Manajemen data peralatan pendukung lapangan.',
-            ]);
-        })->name('equipments.index');
+        // CRUD peralatan
+        Route::resource('peralatan', EquipmentController::class)
+            ->parameters(['peralatan' => 'equipment'])
+            ->names('equipments')
+            ->except(['show']);
 
 
         // Placeholder modul pembayaran
