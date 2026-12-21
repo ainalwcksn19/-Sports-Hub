@@ -13,48 +13,71 @@ use Illuminate\Support\Facades\Hash;
 
 class RegisterController extends Controller
 {
+    // Menampilkan halaman registrasi
     public function showRegistrationForm()
     {
         return view('auth.register');
     }
 
+    // Membuat akun dan data pelanggan
     public function register(Request $request)
     {
         $request->validate([
-            'name'                 => 'required|string|max:100',
-            'no_hp'                => 'required|string|max:20|unique:customers,no_hp',
-            'email'                => 'required|string|email|max:150|unique:users,email',
-            'alamat'               => 'nullable|string',
-            'password'             => 'required|string|min:8|confirmed',
-            'password_confirmation'=> 'required|string|min:8',
+            'name' => 'required|string|max:100',
+            'no_hp' => 'required|string|max:20|unique:customers,no_hp',
+            'email' => 'required|string|email|max:150|unique:users,email|unique:customers,email',
+            'alamat' => 'nullable|string',
+            'password' => 'required|string|min:8|confirmed',
+            'password_confirmation' => 'required|string|min:8',
         ]);
 
         try {
-            DB::transaction(function () use ($request) {
+
+            // Membuat akun dan pelanggan dalam satu transaksi
+            $user = DB::transaction(function () use ($request) {
+
+                // Menyimpan akun pengguna
                 $user = User::create([
-                    'name'     => $request->name,
-                    'email'    => $request->email,
+                    'name' => $request->name,
+                    'email' => $request->email,
                     'password' => Hash::make($request->password),
-                    'role'     => 'pelanggan',
+                    'role' => 'pelanggan',
                 ]);
 
+                // Menyimpan data pelanggan yang terhubung dengan akun
                 Customer::create([
                     'user_id' => $user->id,
-                    'nama'    => $request->name,
-                    'no_hp'   => $request->no_hp,
-                    'email'   => $request->email,
-                    'alamat'  => $request->alamat,
-                    'tipe'    => 'umum',
+                    'nama' => $request->name,
+                    'no_hp' => $request->no_hp,
+                    'email' => $request->email,
+                    'alamat' => $request->alamat,
+                    'tipe' => 'umum',
                 ]);
+
+                return $user;
             });
         } catch (QueryException $e) {
+
             return back()
-                ->withErrors(['email' => 'Email atau nomor handphone sudah terdaftar.'])
-                ->onlyInput('name', 'no_hp', 'email', 'alamat');
+                ->withErrors([
+                    'email' => 'Email atau nomor handphone sudah terdaftar.',
+                ])
+                ->onlyInput(
+                    'name',
+                    'no_hp',
+                    'email',
+                    'alamat'
+                );
         }
 
-        Auth::login($request->user() ?? User::where('email', $request->email)->first());
+        // Melakukan login setelah registrasi berhasil
+        Auth::login($user);
 
-        return redirect()->intended(route('fields.index'));
+        $request->session()->regenerate();
+
+        return redirect()
+            ->intended(
+                route('fields.index')
+            );
     }
 }

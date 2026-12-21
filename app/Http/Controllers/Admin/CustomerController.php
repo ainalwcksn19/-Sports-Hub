@@ -21,8 +21,8 @@ class CustomerController extends Controller
         if ($search = $request->get('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('no_hp', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('no_hp', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -131,16 +131,68 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer)
     {
-        // Pengecekan relasi reservations sebelum hapus (hindari error jika model Reservation belum ada)
-        if (class_exists(\App\Models\Reservation::class) && $customer->reservations()->exists()) {
-            return back()->with('error', 'Pelanggan tidak dapat dihapus karena memiliki riwayat reservasi.');
-        }
-
         try {
-            $customer->delete();
-            return back()->with('success', 'Pelanggan berhasil dihapus.');
+
+            $error = DB::transaction(function () use ($customer) {
+
+                // Mengunci data pelanggan selama proses penghapusan
+                $customer = Customer::query()
+                    ->lockForUpdate()
+                    ->findOrFail($customer->id);
+
+                // Melindungi riwayat reservasi pelanggan
+                if ($customer->reservations()->exists()) {
+                    return 'Pelanggan tidak dapat dihapus karena memiliki riwayat reservasi.';
+                }
+
+                // Mengambil akun pengguna yang terhubung dengan pelanggan
+                $user = $customer->user_id
+                    ? User::query()
+                    ->lockForUpdate()
+                    ->find($customer->user_id)
+                    : null;
+
+                // Mencegah penghapusan akun selain akun pelanggan
+                if ($user && $user->role !== 'pelanggan') {
+                    return 'Akun tersebut tidak dapat dihapus melalui data pelanggan.';
+                }
+
+                // Menghapus data pelanggan
+                $customer->delete();
+
+                if ($user) {
+
+                    // Menghapus token pemulihan password
+                    DB::table('password_reset_tokens')
+                        ->where('email', $user->email)
+                        ->delete();
+
+                    // Menghapus sesi login pengguna pada database
+                    DB::table('sessions')
+                        ->where('user_id', $user->id)
+                        ->delete();
+
+                    // Menghapus akun pelanggan
+                    $user->delete();
+                }
+
+                return null;
+            }, 3);
+
+            if ($error !== null) {
+                return back()->with('error', $error);
+            }
+
+            return back()->with(
+                'success',
+                'Pelanggan berhasil dihapus.'
+            );
         } catch (QueryException $e) {
-            return back()->with('error', 'Pelanggan tidak dapat dihapus karena memiliki riwayat reservasi atau data terkait lainnya.');
+
+            return back()->with(
+                'error',
+                'Pelanggan tidak dapat dihapus karena memiliki data terkait.'
+            );
         }
     }
 }

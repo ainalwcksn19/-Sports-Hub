@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
 
 class LoginController extends Controller
 {
+    // Menampilkan halaman login
     public function showLoginForm()
     {
         return view('auth.login', [
@@ -16,37 +17,76 @@ class LoginController extends Controller
         ]);
     }
 
+    // Memproses autentikasi pengguna
     public function login(Request $request)
     {
         $request->validate([
-            'email'    => 'required|email|max:150|exists:users,email',
+            'email' => 'required|email|max:150|exists:users,email',
             'password' => 'required|min:8',
         ]);
 
-        $credentials = $request->only('email', 'password');
+        $credentials = $request->only(
+            'email',
+            'password'
+        );
 
-        if (! Auth::attempt($credentials)) {
+        // Memeriksa kesesuaian email dan password
+        if (!Auth::attempt($credentials)) {
             return back()
-                ->withErrors(['email' => 'Email atau password yang Anda masukkan salah.'])
+                ->withErrors([
+                    'email' => 'Email atau password yang Anda masukkan salah.',
+                ])
                 ->onlyInput('email');
         }
 
-        $request->session()->regenerate();
-
+        /** @var User $user */
         $user = Auth::user();
 
-        if ($user->role === 'admin') {
-            return redirect()->route('admin.dashboard');
+        // Memastikan akun pelanggan memiliki data pelanggan
+        if (
+            $user->role === 'pelanggan' &&
+            !$user->customer()->exists()
+        ) {
+
+            Auth::logout();
+
+            $request->session()->invalidate();
+
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('login')
+                ->withErrors([
+                    'email' => 'Data pelanggan tidak ditemukan. Silakan hubungi pengelola.',
+                ])
+                ->withInput(
+                    $request->only('email')
+                );
         }
 
-        return redirect()->intended(route('fields.index'));
+        // Memperbarui sesi setelah login berhasil
+        $request->session()->regenerate();
+
+        // Mengarahkan admin menuju dashboard
+        if ($user->isAdmin()) {
+            return redirect()
+                ->route('admin.dashboard');
+        }
+
+        // Mengarahkan pelanggan menuju halaman tujuan
+        return redirect()
+            ->intended(
+                route('fields.index')
+            );
     }
 
+    // Mengakhiri sesi pengguna
     public function logout(Request $request)
     {
         Auth::logout();
 
         $request->session()->invalidate();
+
         $request->session()->regenerateToken();
 
         return redirect(url('/'));
