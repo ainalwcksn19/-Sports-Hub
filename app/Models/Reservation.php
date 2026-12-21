@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Reservation extends Model
 {
@@ -50,12 +51,12 @@ class Reservation extends Model
                 config('fields.blocking_statuses')
             )
             ->where(function ($query) {
-                $query
-                    ->where(
-                        'reservations.status',
-                        '!=',
-                        'menunggu_pembayaran'
-                    )
+
+                $query->where(
+                    'reservations.status',
+                    '!=',
+                    'menunggu_pembayaran'
+                )
                     ->orWhereNull(
                         'reservations.batas_pembayaran'
                     )
@@ -63,7 +64,20 @@ class Reservation extends Model
                         'reservations.batas_pembayaran',
                         '>',
                         now()
-                    );
+                    )
+
+                    // Mempertahankan jadwal jika transaksi masih diperiksa
+                    ->orWhereExists(function ($payment) {
+
+                        $payment->selectRaw('1')
+                            ->from('payments')
+                            ->whereColumn(
+                                'payments.reservation_id',
+                                'reservations.id'
+                            )
+                            ->where('payments.provider', 'midtrans')
+                            ->where('payments.status', 'menunggu');
+                    });
             });
     }
 
@@ -92,5 +106,11 @@ class Reservation extends Model
                 'dikembalikan_pada',
             ])
             ->withTimestamps();
+    }
+
+    // Setiap reservasi memiliki satu data pembayaran
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class);
     }
 }

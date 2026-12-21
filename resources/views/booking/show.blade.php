@@ -29,19 +29,23 @@
         </div>
 
         @php
-          $statusLabel = $expired
-            ? 'Kedaluwarsa'
-            : match ($reservation->status) {
-              'menunggu_pembayaran' => 'Menunggu Pembayaran',
-              'dipesan' => 'Dipesan',
-              'selesai' => 'Selesai',
-              'batal' => 'Batal',
-              default => 'Kedaluwarsa',
-            };
+          $statusLabel = $payment?->status === 'perlu_tinjau'
+            ? 'Pembayaran Perlu Diperiksa'
+            : ($checkingPayment
+              ? 'Memeriksa Pembayaran'
+              : ($expired
+                ? 'Kedaluwarsa'
+                : match ($reservation->status) {
+                  'menunggu_pembayaran' => 'Menunggu Pembayaran',
+                  'dipesan' => 'Dipesan',
+                  'selesai' => 'Selesai',
+                  'batal' => 'Batal',
+                  default => 'Kedaluwarsa',
+                }));
         @endphp
 
         <span class="rounded-full px-3 py-1.5 text-xs font-semibold
-                      {{ $expired || $reservation->status === 'batal'
+                                {{ $expired || $reservation->status === 'batal'
     ? 'bg-red-100 text-red-700'
     : ($reservation->status === 'menunggu_pembayaran'
       ? 'bg-yellow-100 text-yellow-800'
@@ -53,34 +57,25 @@
 
       </div>
 
-      @if ($expired)
+      @if ($payment?->status === 'perlu_tinjau')
 
-        <div class="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
-          Batas pembayaran telah berakhir. Silakan melakukan booking ulang.
+        <div class="mt-5 rounded-lg bg-yellow-50 p-4 text-sm text-yellow-900">
+          Pembayaran memerlukan pemeriksaan pengelola.
+          Jangan melakukan pembayaran ulang untuk reservasi ini.
         </div>
 
-      @elseif ($reservation->status === 'menunggu_pembayaran')
+      @elseif ($checkingPayment)
 
-        <div class="mt-5 rounded-lg bg-yellow-50 p-4">
+        <div class="mt-5 rounded-lg bg-yellow-50 p-4 text-sm text-yellow-900">
+          Batas pembayaran telah berakhir.
+          Sistem sedang memastikan status transaksi dari Midtrans.
+        </div>
 
-          <p class="text-sm font-semibold text-yellow-900">
-            Reservasi menunggu pembayaran
-          </p>
+      @elseif ($expired)
 
-          <p class="mt-2 text-sm text-yellow-800">
-
-            Batas pembayaran:
-
-            <strong>
-              {{ $reservation->batas_pembayaran
-          ?->copy()
-        ->timezone(config('fields.timezone'))
-        ->format('d/m/Y H:i:s') ?? '-' }}
-              WIB
-            </strong>
-
-          </p>
-
+        <div class="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+          Batas pembayaran telah berakhir.
+          Silakan melakukan booking ulang.
         </div>
 
       @endif
@@ -303,16 +298,77 @@
 
         </div>
 
+        {{-- Aksi pembayaran pelanggan --}}
         @if (
-            !$expired &&
             $reservation->status === 'menunggu_pembayaran'
+            && !$deadlinePassed
+            && $payment?->status !== 'perlu_tinjau'
+            && (
+              !$payment ||
+              $payment->status === 'menunggu'
+            )
           )
 
-          <div class="mt-5 rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-900">
+          @if (config('midtrans.client_key'))
 
-            Pembayaran online belum tersedia.
-            Integrasi Midtrans akan diaktifkan pada tahap berikutnya.
+            <button type="button" id="pay-button" data-url="{{ route('booking.pay', $reservation) }}"
+              class="mt-5 w-full cursor-pointer rounded-lg bg-[#FACC15] px-4 py-3 text-sm font-bold text-black hover:bg-[#EAB308] disabled:opacity-50">
 
+              Bayar Sekarang
+
+            </button>
+
+          @else
+
+            <p class="mt-5 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900">
+              Konfigurasi pembayaran belum tersedia.
+            </p>
+
+          @endif
+
+        @endif
+
+        {{-- Memeriksa status pembayaran dari server --}}
+        @if (
+            $payment &&
+            $payment->status !== 'perlu_tinjau'
+          )
+
+          <form id="payment-check-form" method="POST" action="{{ route('booking.payment-status', $reservation) }}"
+            class="mt-3">
+
+            @csrf
+
+            <button type="submit"
+              class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold hover:border-black">
+
+              Cek Status Pembayaran
+
+            </button>
+
+          </form>
+
+        @endif
+
+        {{-- Menangani pembayaran yang baru dimulai --}}
+        @if (!$payment)
+
+          <form id="payment-check-form" method="POST" action="{{ route('booking.payment-status', $reservation) }}">
+
+            @csrf
+
+          </form>
+
+        @endif
+
+        {{-- Menampilkan pesan pembayaran --}}
+        <p id="payment-message" class="mt-3 text-sm text-red-600">
+        </p>
+
+        @if ($payment?->status === 'lunas')
+
+          <div class="mt-5 rounded-lg bg-green-50 p-4 text-sm font-semibold text-green-700">
+            Pembayaran berhasil. Reservasi telah dikonfirmasi.
           </div>
 
         @endif
@@ -329,5 +385,112 @@
     </div>
 
   </div>
+
+  @if (config('midtrans.client_key') && !config('midtrans.is_production'))
+
+    {{-- Memuat JavaScript Midtrans Sandbox --}}
+    <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('midtrans.client_key') }}">
+    </script>
+
+    <script>
+      const payButton = document.getElementById(
+        'pay-button'
+      );
+
+      const paymentMessage = document.getElementById(
+        'payment-message'
+      );
+
+      const checkForm = document.getElementById(
+        'payment-check-form'
+      );
+
+      // Memeriksa transaksi melalui server setelah popup ditutup
+      function checkPayment() {
+        if (checkForm) {
+          checkForm.requestSubmit();
+        }
+      }
+
+      if (payButton) {
+
+        payButton.addEventListener('click', async function () {
+
+          payButton.disabled = true;
+          payButton.textContent = 'Menyiapkan Pembayaran...';
+          paymentMessage.textContent = '';
+
+          try {
+
+            if (!window.snap) {
+              throw new Error(
+                'Midtrans belum berhasil dimuat.'
+              );
+            }
+
+            const response = await fetch(
+              payButton.dataset.url,
+              {
+                method: 'POST',
+
+                headers: {
+                  'Accept': 'application/json',
+
+                  'X-CSRF-TOKEN': document
+                    .querySelector(
+                      'meta[name="csrf-token"]'
+                    )
+                    .content
+                }
+              }
+            );
+
+            const result = await response.json();
+
+            if (
+              !response.ok ||
+              !result.snap_token
+            ) {
+              throw new Error(
+                result.message ||
+                'Pembayaran belum dapat diproses.'
+              );
+            }
+
+            // Membuka popup pembayaran Midtrans
+            window.snap.pay(result.snap_token, {
+
+              onSuccess: function () {
+                checkPayment();
+              },
+
+              onPending: function () {
+                checkPayment();
+              },
+
+              onError: function () {
+                checkPayment();
+              },
+
+              onClose: function () {
+                checkPayment();
+              }
+            });
+
+          } catch (error) {
+
+            paymentMessage.textContent =
+              error.message;
+
+            payButton.disabled = false;
+
+            payButton.textContent =
+              'Bayar Sekarang';
+          }
+        });
+      }
+    </script>
+
+  @endif
 
 @endsection

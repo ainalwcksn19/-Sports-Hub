@@ -288,10 +288,14 @@ class BookingController extends Controller
             404
         );
 
+        // Mengambil data lapangan, peralatan, dan pembayaran
         $reservation->load([
             'field',
             'equipments',
+            'payment',
         ]);
+
+        $payment = $reservation->payment;
 
         // Menghitung rincian biaya dari data yang tersimpan
         $equipmentCost = $this->stock->subtotal(
@@ -307,13 +311,25 @@ class BookingController extends Controller
             'jam_selesai' => $reservation->jam_selesai,
         ]);
 
-        // Memeriksa apakah batas pembayaran telah berakhir
+        // Memeriksa batas waktu pembayaran
+        $deadlinePassed =
+            $reservation->batas_pembayaran !== null
+            && $reservation->batas_pembayaran
+            ->lessThanOrEqualTo(now());
+
+        // Memeriksa apakah Midtrans masih memproses transaksi
+        $checkingPayment =
+            $reservation->status === 'menunggu_pembayaran'
+            && $deadlinePassed
+            && $payment?->status === 'menunggu';
+
+        // Menentukan status kedaluwarsa yang ditampilkan
         $expired =
             $reservation->status === 'kedaluwarsa'
             || (
                 $reservation->status === 'menunggu_pembayaran'
-                && $reservation->batas_pembayaran
-                && $reservation->batas_pembayaran->lessThanOrEqualTo(now())
+                && $deadlinePassed
+                && !$checkingPayment
             );
 
         return view('booking.show', compact(
@@ -322,6 +338,9 @@ class BookingController extends Controller
             'duration',
             'fieldCost',
             'equipmentCost',
+            'payment',
+            'deadlinePassed',
+            'checkingPayment',
             'expired'
         ));
     }

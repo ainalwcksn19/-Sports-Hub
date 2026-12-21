@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 
 // Controller reservasi
 use App\Http\Controllers\Admin\ReservationController;
+use App\Http\Controllers\Customer\PaymentController;
 
 // Controller EquipmentController
 use App\Http\Controllers\Admin\EquipmentController;
@@ -172,6 +173,20 @@ Route::middleware(['auth', 'role:pelanggan'])
             [BookingController::class, 'show']
         )->name('booking.show');
 
+        // Membuat atau mengambil Snap Token pembayaran
+        Route::post(
+            '/booking/{reservation}/pay',
+            [PaymentController::class, 'start']
+        )->middleware('throttle:10,1')
+            ->name('booking.pay');
+
+        // Memeriksa status pembayaran pelanggan
+        Route::post(
+            '/booking/{reservation}/payment-status',
+            [PaymentController::class, 'check']
+        )->middleware('throttle:10,1')
+            ->name('booking.payment-status');
+
         // Menampilkan riwayat reservasi pelanggan
         Route::get('/reservations', function () {
 
@@ -182,6 +197,8 @@ Route::middleware(['auth', 'role:pelanggan'])
             ]);
         })->name('reservations.index');
     });
+
+
 
 /*
 |--------------------------------------------------------------------------
