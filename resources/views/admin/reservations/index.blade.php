@@ -55,26 +55,28 @@
 
                     <select name="status" class="w-full border rounded-md px-3 py-2">
 
+                        <option value="" @selected(!request()->filled('status'))>
+                            Semua Status
+                        </option>
+
                         <option value="menunggu_pembayaran" @selected(request('status') === 'menunggu_pembayaran')>
                             Menunggu Pembayaran
                         </option>
 
-                        <option value="kedaluwarsa" @selected(request('status') === 'kedaluwarsa')>
-                            Kedaluwarsa
-                        </option>
-
-                        <option value="">Semua Status</option>
-
-                        <option value="dipesan" @selected(request('status') == 'dipesan')>
+                        <option value="dipesan" @selected(request('status') === 'dipesan')>
                             Dipesan
                         </option>
 
-                        <option value="selesai" @selected(request('status') == 'selesai')>
+                        <option value="selesai" @selected(request('status') === 'selesai')>
                             Selesai
                         </option>
 
-                        <option value="batal" @selected(request('status') == 'batal')>
+                        <option value="batal" @selected(request('status') === 'batal')>
                             Batal
+                        </option>
+
+                        <option value="kedaluwarsa" @selected(request('status') === 'kedaluwarsa')>
+                            Kedaluwarsa
                         </option>
 
                     </select>

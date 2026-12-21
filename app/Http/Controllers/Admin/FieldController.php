@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Field;
+use App\Models\Reservation;
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -68,21 +71,101 @@ class FieldController extends Controller
     public function update(Request $request, Field $field)
     {
         $data = $this->validated($request, $field);
+
         unset($data['foto']);
-        $oldPhoto = $field->foto;
-        $newPhoto = $request->file('foto')?->store('fields', 'public');
-        if ($newPhoto) $data['foto'] = $newPhoto;
+
+        // Menyimpan foto baru apabila admin mengganti foto lapangan
+        $newPhoto = $request->file('foto')
+            ?->store('fields', 'public');
+
+        if ($newPhoto) {
+            $data['foto'] = $newPhoto;
+        }
 
         try {
-            $field->update($data);
+
+            $oldPhoto = DB::transaction(function () use ($field, $data) {
+
+                // Mengunci data lapangan selama proses perubahan
+                $lockedField = Field::query()
+                    ->lockForUpdate()
+                    ->findOrFail($field->id);
+
+                // Memeriksa reservasi sebelum menonaktifkan lapangan
+                if (
+                    $lockedField->status === 'aktif' &&
+                    $data['status'] === 'nonaktif'
+                ) {
+
+                    $now = CarbonImmutable::now(
+                        config('fields.timezone')
+                    );
+
+                    $hasActiveReservation = Reservation::query()
+                        ->blocking()
+                        ->where('field_id', $lockedField->id)
+                        ->whereIn('status', [
+                            'dipesan',
+                            'menunggu_pembayaran',
+                        ])
+                        ->where(function ($query) use ($now) {
+
+                            // Reservasi pada tanggal mendatang
+                            $query->whereDate(
+                                'tanggal',
+                                '>',
+                                $now->toDateString()
+                            )
+
+                                // Reservasi hari ini yang belum berakhir
+                                ->orWhere(function ($query) use ($now) {
+                                    $query
+                                        ->whereDate(
+                                            'tanggal',
+                                            $now->toDateString()
+                                        )
+                                        ->where(
+                                            'jam_selesai',
+                                            '>',
+                                            $now->format('H:i:s')
+                                        );
+                                });
+                        })
+                        ->lockForUpdate()
+                        ->first(['id']);
+
+                    if ($hasActiveReservation) {
+                        throw ValidationException::withMessages([
+                            'status' => 'Lapangan tidak dapat dinonaktifkan karena masih memiliki reservasi aktif.',
+                        ]);
+                    }
+                }
+
+                // Menyimpan foto lama sebelum memperbarui data
+                $oldPhoto = $lockedField->foto;
+
+                $lockedField->update($data);
+
+                return $oldPhoto;
+            }, 3);
         } catch (\Throwable $e) {
-            if ($newPhoto) Storage::disk('public')->delete($newPhoto);
+
+            // Menghapus foto baru apabila penyimpanan data gagal
+            if ($newPhoto) {
+                Storage::disk('public')->delete($newPhoto);
+            }
+
             throw $e;
         }
 
-        if ($newPhoto && $oldPhoto) Storage::disk('public')->delete($oldPhoto);
+        // Menghapus foto lama setelah data berhasil diperbarui
+        if ($newPhoto && $oldPhoto) {
+            Storage::disk('public')->delete($oldPhoto);
+        }
 
-        return redirect()->route('admin.fields.index')->with('success', 'Data lapangan berhasil diperbarui.');
+        return redirect()
+            ->route('admin.fields.index')
+            ->with('success', 'Data lapangan berhasil diperbarui.');
     }
 
     public function destroy(Field $field)
