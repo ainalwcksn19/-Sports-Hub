@@ -312,7 +312,8 @@
         </div>
 
         <p class="mt-3 text-xs text-gray-500">
-          Pembayaran online belum diaktifkan pada tahap pengembangan ini.
+          Pembayaran dilakukan setelah konfirmasi booking
+          melalui metode pembayaran yang tersedia.
         </p>
 
         <button type="submit" id="confirm-booking"

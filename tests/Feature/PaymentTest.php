@@ -33,9 +33,11 @@ class PaymentTest extends TestCase
         // Mencegah pengujian menghubungi API Midtrans yang sebenarnya
         Http::preventStrayRequests();
 
+        // Menyiapkan konfigurasi Midtrans untuk pengujian
         config([
             'midtrans.server_key' => 'test-server-key',
             'midtrans.client_key' => 'test-client-key',
+            'midtrans.signature_secret_key' => 'test-signature-secret-key',
             'midtrans.is_production' => false,
         ]);
 
@@ -116,7 +118,7 @@ class PaymentTest extends TestCase
             $data['order_id']
                 . $data['status_code']
                 . $data['gross_amount']
-                . config('midtrans.server_key')
+                . config('midtrans.signature_secret_key')
         );
 
         return $data;
@@ -133,6 +135,7 @@ class PaymentTest extends TestCase
     // Menguji pembuatan token dan penggunaan kembali token
     public function test_customer_can_create_and_reuse_snap_token(): void
     {
+        // Membuat simulasi respons dari API Midtrans
         Http::fake([
             'https://app.sandbox.midtrans.com/snap/v1/transactions'
             => Http::response([
@@ -140,30 +143,37 @@ class PaymentTest extends TestCase
             ], 201),
         ]);
 
+        // Mengambil URL pembayaran reservasi
         $url = route('booking.pay', $this->reservation);
 
+        // Menguji pembuatan Snap Token
         $this->actingAs($this->user)
             ->postJson($url)
             ->assertOk()
-            ->assertJsonPath('token', 'test-snap-token');
+            ->assertJsonPath('snap_token', 'test-snap-token');
 
+        // Memastikan token sebelumnya digunakan kembali
         $this->postJson($url)
             ->assertOk()
-            ->assertJsonPath('token', 'test-snap-token');
+            ->assertJsonPath('snap_token', 'test-snap-token');
 
+        // Memastikan hanya ada satu data pembayaran
         $this->assertDatabaseCount('payments', 1);
 
+        // Memeriksa kesesuaian data pembayaran pada database
         $this->assertDatabaseHas('payments', [
             'reservation_id' => $this->reservation->id,
             'jumlah' => 200000,
             'status' => 'menunggu',
         ]);
 
+        // Memastikan nominal transaksi sesuai dengan biaya reservasi
         Http::assertSent(function ($request) {
             return $request['transaction_details']['gross_amount']
                 === 200000;
         });
 
+        // Memastikan API Midtrans hanya dipanggil satu kali
         Http::assertSentCount(1);
     }
 

@@ -156,20 +156,24 @@ class MidtransService
     // Memeriksa keaslian webhook Midtrans
     public function validSignature(array $data): bool
     {
-        $serverKey = config('midtrans.server_key');
+        // Mengambil key untuk verifikasi notifikasi pembayaran
+        $secretKey = config('midtrans.signature_secret_key');
 
-        if (!$serverKey || config('midtrans.is_production')) {
+        // Memastikan key tersedia dan aplikasi menggunakan Sandbox
+        if (!$secretKey || config('midtrans.is_production')) {
             return false;
         }
 
+        // Membentuk signature berdasarkan informasi transaksi
         $signature = hash(
             'sha512',
             $data['order_id']
                 . $data['status_code']
                 . $data['gross_amount']
-                . $serverKey
+                . $secretKey
         );
 
+        // Membandingkan signature dengan notifikasi dari Midtrans
         return hash_equals(
             $signature,
             $data['signature_key']

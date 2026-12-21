@@ -29,30 +29,59 @@
         </div>
 
         @php
-          $statusLabel = $payment?->status === 'perlu_tinjau'
-            ? 'Pembayaran Perlu Diperiksa'
-            : ($checkingPayment
-              ? 'Memeriksa Pembayaran'
-              : ($expired
-                ? 'Kedaluwarsa'
-                : match ($reservation->status) {
-                  'menunggu_pembayaran' => 'Menunggu Pembayaran',
-                  'dipesan' => 'Dipesan',
-                  'selesai' => 'Selesai',
-                  'batal' => 'Batal',
-                  default => 'Kedaluwarsa',
-                }));
+          // Menentukan nama status berdasarkan kondisi pembayaran dan reservasi
+          $statusLabel = match (true) {
+            $payment?->status === 'perlu_tinjau'
+            => 'Pembayaran Perlu Diperiksa',
+
+            $checkingPayment
+            => 'Memeriksa Pembayaran',
+
+            $expired
+            => 'Kedaluwarsa',
+
+            $reservation->status === 'menunggu_pembayaran'
+            => 'Menunggu Pembayaran',
+
+            $reservation->status === 'dipesan'
+            => 'Dipesan',
+
+            $reservation->status === 'selesai'
+            => 'Selesai',
+
+            $reservation->status === 'batal'
+            => 'Batal',
+
+            default
+            => 'Kedaluwarsa',
+          };
+
+          // Menentukan warna indikator berdasarkan status pembayaran
+          $statusClass = match (true) {
+            $payment?->status === 'perlu_tinjau',
+            $checkingPayment
+            => 'bg-yellow-100 text-yellow-800',
+
+            $expired,
+            $reservation->status === 'batal',
+            $reservation->status === 'kedaluwarsa'
+            => 'bg-red-100 text-red-700',
+
+            $reservation->status === 'menunggu_pembayaran'
+            => 'bg-yellow-100 text-yellow-800',
+
+            $reservation->status === 'dipesan',
+            $reservation->status === 'selesai'
+            => 'bg-green-100 text-green-700',
+
+            default
+            => 'bg-gray-100 text-gray-700',
+          };
         @endphp
 
-        <span class="rounded-full px-3 py-1.5 text-xs font-semibold
-                                {{ $expired || $reservation->status === 'batal'
-    ? 'bg-red-100 text-red-700'
-    : ($reservation->status === 'menunggu_pembayaran'
-      ? 'bg-yellow-100 text-yellow-800'
-      : 'bg-green-100 text-green-700') }}">
-
+        {{-- Menampilkan indikator status reservasi --}}
+        <span class="rounded-full px-3 py-1.5 text-xs font-semibold {{ $statusClass }}">
           {{ $statusLabel }}
-
         </span>
 
       </div>
