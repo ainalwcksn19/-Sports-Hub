@@ -113,4 +113,98 @@ class Reservation extends Model
     {
         return $this->hasOne(Payment::class);
     }
+
+    // Menentukan status reservasi yang ditampilkan kepada pelanggan
+    public function effectiveStatus(): string
+    {
+        $payment = $this->payment;
+
+        $deadlinePassed =
+            $this->batas_pembayaran !== null
+            && $this->batas_pembayaran->lessThanOrEqualTo(now());
+
+        // Memastikan transaksi Midtrans yang belum pasti tetap ditahan
+        $checkingPayment =
+            $payment?->provider === 'midtrans'
+            && $payment?->status === 'menunggu';
+
+        // Menampilkan reservasi kedaluwarsa meski scheduler belum berjalan
+        if (
+            $this->status === 'menunggu_pembayaran'
+            && $deadlinePassed
+            && !$checkingPayment
+        ) {
+            return 'kedaluwarsa';
+        }
+
+        return $this->status;
+    }
+
+    // Memfilter riwayat berdasarkan status reservasi yang ditampilkan
+    public function scopeHistoryStatus(
+        Builder $query,
+        string $status
+    ): Builder {
+
+        if ($status === 'menunggu_pembayaran') {
+            return $query
+                ->where('reservations.status', 'menunggu_pembayaran')
+                ->blocking();
+        }
+
+        if ($status === 'kedaluwarsa') {
+
+            return $query->where(function ($query) {
+
+                $query->where('reservations.status', 'kedaluwarsa')
+
+                    // Memeriksa reservasi yang belum diproses scheduler
+                    ->orWhere(function ($query) {
+
+                        $query
+                            ->where(
+                                'reservations.status',
+                                'menunggu_pembayaran'
+                            )
+                            ->whereNotNull(
+                                'batas_pembayaran'
+                            )
+                            ->where(
+                                'batas_pembayaran',
+                                '<=',
+                                now()
+                            )
+                            ->whereDoesntHave(
+                                'payment',
+                                function ($payment) {
+
+                                    $payment
+                                        ->where('provider', 'midtrans')
+                                        ->where('status', 'menunggu');
+                                }
+                            );
+                    });
+            });
+        }
+
+        return $query->where('reservations.status', $status);
+    }
+
+    // Menentukan apakah reservasi masih dapat dibatalkan pelanggan
+    public function canCancelOnline(): bool
+    {
+        $payment = $this->payment;
+
+        return $this->sumber === 'online'
+            && $this->status === 'menunggu_pembayaran'
+            && $this->batas_pembayaran !== null
+            && $this->batas_pembayaran->greaterThan(now())
+            && (
+                !$payment
+                || (
+                    $payment->provider === 'midtrans'
+                    && $payment->status === 'menunggu'
+                )
+            );
+    }
 }

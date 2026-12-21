@@ -244,6 +244,128 @@ class ReservationPaymentService
         );
     }
 
+    // Membatalkan reservasi online yang belum dibayar
+    public function cancel(Reservation $reservation): Reservation
+    {
+        return DB::transaction(function () use ($reservation) {
+
+            // Mengunci lapangan dan reservasi selama proses pembatalan
+            $reservation = $this->lockedReservation($reservation);
+
+            // Mengambil dan mengunci data pembayaran
+            $payment = $reservation->payment()
+                ->lockForUpdate()
+                ->first();
+
+            $reservation->setRelation('payment', $payment);
+
+            // Memastikan reservasi memenuhi syarat pembatalan
+            if (!$reservation->canCancelOnline()) {
+
+                throw ValidationException::withMessages([
+                    'payment' => 'Reservasi tidak dapat dibatalkan.',
+                ]);
+            }
+
+            // Membatalkan reservasi yang belum memiliki transaksi
+            if (!$payment) {
+
+                $this->closeReservation($reservation, 'batal');
+
+                return $reservation->load('payment');
+            }
+
+            // Memastikan identitas transaksi tersedia
+            if (!$payment->order_id) {
+
+                throw ValidationException::withMessages([
+                    'payment' => 'Identitas pembayaran tidak tersedia.',
+                ]);
+            }
+
+            // Memeriksa status pembayaran langsung ke Midtrans
+            $remote = $this->midtrans->status($payment->order_id);
+
+            // Menangani sesi Snap sebelum metode pembayaran dipilih
+            if ($remote === null) {
+
+                if (!$payment->snap_token) {
+
+                    throw ValidationException::withMessages([
+                        'payment' => 'Sesi pembayaran belum dapat dipastikan.',
+                    ]);
+                }
+
+                $sessionCancelled = $this->midtrans->cancelSnapSession(
+                    $payment->snap_token
+                );
+
+                // Memeriksa kemungkinan transaksi terbentuk saat pembatalan
+                $remote = $this->midtrans->status(
+                    $payment->order_id
+                );
+
+                // Membuka jadwal hanya jika sesi sudah dipastikan dibatalkan
+                if ($remote === null && $sessionCancelled) {
+
+                    $payment->update([
+                        'status' => 'gagal',
+                        'gateway_status' => 'snap_cancelled',
+                    ]);
+
+                    $this->closeReservation($reservation, 'batal');
+
+                    return $reservation->load('payment');
+                }
+
+                // Mempertahankan jadwal jika hasil masih belum pasti
+                if ($remote === null) {
+                    return $reservation->load('payment');
+                }
+            }
+
+            // Memastikan identitas dan nominal transaksi sesuai
+            $remoteAmount = $this->rupiah(
+                $remote['gross_amount'] ?? null
+            );
+
+            if (
+                $remote['order_id'] !== $payment->order_id
+                || $remoteAmount === null
+                || $remoteAmount !== $this->rupiah($payment->jumlah)
+                || $remoteAmount !== $this->rupiah(
+                    $reservation->total_biaya
+                )
+                || (
+                    isset($remote['currency'])
+                    && $remote['currency'] !== 'IDR'
+                )
+            ) {
+
+                $this->review(
+                    $payment,
+                    $reservation,
+                    'Identitas atau nominal transaksi tidak sesuai.'
+                );
+
+                return $reservation->fresh(['payment']);
+            }
+
+            // Meminta pembatalan jika transaksi masih menunggu pembayaran
+            if ($remote['transaction_status'] === 'pending') {
+
+                $this->midtrans->cancelTransaction(
+                    $payment->order_id
+                );
+            }
+
+            // Memeriksa kembali status akhir pembayaran dan reservasi
+            $this->sync($reservation);
+
+            return $reservation->fresh(['payment']);
+        });
+    }
+
     // Menyelaraskan status pembayaran dan reservasi dengan Midtrans
     public function sync(
         Reservation $reservation

@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 // Controller reservasi
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Customer\PaymentController;
+use App\Http\Controllers\Customer\ReservationController as CustomerReservationController;
 
 // Controller EquipmentController
 use App\Http\Controllers\Admin\EquipmentController;
@@ -149,7 +150,6 @@ Route::middleware(['auth', 'role:pelanggan'])
 | Route Booking dan Reservasi Pelanggan
 |--------------------------------------------------------------------------
 | Hanya dapat diakses oleh pengguna dengan role pelanggan.
-|--------------------------------------------------------------------------
 */
 
 Route::middleware(['auth', 'role:pelanggan'])
@@ -167,7 +167,7 @@ Route::middleware(['auth', 'role:pelanggan'])
             [BookingController::class, 'store']
         )->name('booking.store');
 
-        // Menampilkan konfirmasi booking
+        // Menampilkan detail reservasi
         Route::get(
             '/booking/{reservation}',
             [BookingController::class, 'show']
@@ -188,17 +188,18 @@ Route::middleware(['auth', 'role:pelanggan'])
             ->name('booking.payment-status');
 
         // Menampilkan riwayat reservasi pelanggan
-        Route::get('/reservations', function () {
+        Route::get(
+            '/reservations',
+            [CustomerReservationController::class, 'index']
+        )->name('reservations.index');
 
-            return view('placeholders.coming-soon', [
-                'layout' => 'layouts.app',
-                'module' => 'Reservasi Saya',
-                'detail' => 'Riwayat dan pengelolaan reservasi lapangan pribadi.',
-            ]);
-        })->name('reservations.index');
+        // Membatalkan reservasi online yang belum dibayar
+        Route::post(
+            '/reservations/{reservation}/cancel',
+            [CustomerReservationController::class, 'cancel']
+        )->middleware('throttle:10,1')
+            ->name('reservations.cancel');
     });
-
-
 
 /*
 |--------------------------------------------------------------------------

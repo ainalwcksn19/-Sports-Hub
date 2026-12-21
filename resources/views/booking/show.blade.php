@@ -1,5 +1,5 @@
 @extends('layouts.app', [
-  'title' => 'Konfirmasi Booking | SportHub'
+  'title' => 'Detail Reservasi | SportHub'
 ])
 
 @section('content')
@@ -328,79 +328,104 @@
         </div>
 
         {{-- Aksi pembayaran pelanggan --}}
-        @if (
-            $reservation->status === 'menunggu_pembayaran'
-            && !$deadlinePassed
-            && $payment?->status !== 'perlu_tinjau'
-            && (
-              !$payment ||
-              $payment->status === 'menunggu'
+        @if ($reservation->sumber === 'online')
+          @if (
+              $reservation->status === 'menunggu_pembayaran'
+              && !$deadlinePassed
+              && $payment?->status !== 'perlu_tinjau'
+              && (
+                !$payment ||
+                $payment->status === 'menunggu'
+              )
             )
-          )
 
-          @if (config('midtrans.client_key'))
+            @if (config('midtrans.client_key'))
 
-            <button type="button" id="pay-button" data-url="{{ route('booking.pay', $reservation) }}"
-              class="mt-5 w-full cursor-pointer rounded-lg bg-[#FACC15] px-4 py-3 text-sm font-bold text-black hover:bg-[#EAB308] disabled:opacity-50">
+              <button type="button" id="pay-button" data-url="{{ route('booking.pay', $reservation) }}"
+                class="mt-5 w-full cursor-pointer rounded-lg bg-[#FACC15] px-4 py-3 text-sm font-bold text-black hover:bg-[#EAB308] disabled:opacity-50">
 
-              Bayar Sekarang
+                Bayar Sekarang
 
-            </button>
+              </button>
 
-          @else
+            @else
 
-            <p class="mt-5 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900">
-              Konfigurasi pembayaran belum tersedia.
-            </p>
+              <p class="mt-5 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900">
+                Konfigurasi pembayaran belum tersedia.
+              </p>
+
+            @endif
 
           @endif
 
-        @endif
+          {{-- Memeriksa status pembayaran dari server --}}
+          @if (
+              $payment &&
+              $payment->status !== 'perlu_tinjau'
+            )
 
-        {{-- Memeriksa status pembayaran dari server --}}
-        @if (
-            $payment &&
-            $payment->status !== 'perlu_tinjau'
-          )
+            <form id="payment-check-form" method="POST" action="{{ route('booking.payment-status', $reservation) }}"
+              class="mt-3">
 
-          <form id="payment-check-form" method="POST" action="{{ route('booking.payment-status', $reservation) }}"
-            class="mt-3">
+              @csrf
 
-            @csrf
+              <button type="submit"
+                class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold hover:border-black">
 
-            <button type="submit"
-              class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold hover:border-black">
+                Cek Status Pembayaran
 
-              Cek Status Pembayaran
+              </button>
 
-            </button>
+            </form>
 
-          </form>
+          @endif
 
-        @endif
+          {{-- Menangani pembayaran yang baru dimulai --}}
+          @if (!$payment)
 
-        {{-- Menangani pembayaran yang baru dimulai --}}
-        @if (!$payment)
+            <form id="payment-check-form" method="POST" action="{{ route('booking.payment-status', $reservation) }}">
 
-          <form id="payment-check-form" method="POST" action="{{ route('booking.payment-status', $reservation) }}">
+              @csrf
 
-            @csrf
+            </form>
 
-          </form>
+          @endif
 
-        @endif
+          {{-- Menampilkan pesan pembayaran --}}
+          <p id="payment-message" class="mt-3 text-sm text-red-600">
+          </p>
 
-        {{-- Menampilkan pesan pembayaran --}}
-        <p id="payment-message" class="mt-3 text-sm text-red-600">
-        </p>
+          @if ($payment?->status === 'lunas')
 
-        @if ($payment?->status === 'lunas')
+            <div class="mt-5 rounded-lg bg-green-50 p-4 text-sm font-semibold text-green-700">
+              Pembayaran berhasil. Reservasi telah dikonfirmasi.
+            </div>
 
-          <div class="mt-5 rounded-lg bg-green-50 p-4 text-sm font-semibold text-green-700">
-            Pembayaran berhasil. Reservasi telah dikonfirmasi.
+          @endif
+
+          {{-- Menampilkan pembatalan reservasi online --}}
+          @include('reservations._cancel-button')
+
+        @else
+
+          {{-- Informasi pembayaran reservasi offline --}}
+          <div class="mt-5 rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
+
+            Reservasi ini dibuat secara offline.
+            Pembayaran dan perubahan reservasi dikelola oleh admin.
+
           </div>
 
         @endif
+
+        {{-- Kembali ke riwayat reservasi pelanggan --}}
+        <a href="{{ route('reservations.index') }}" class="mt-3 block w-full rounded-lg border border-gray-300
+              px-4 py-3 text-center text-sm font-semibold
+              hover:border-black">
+
+          Kembali ke Reservasi Saya
+
+        </a>
 
         <a href="{{ route('fields.index') }}"
           class="mt-5 block w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-semibold hover:border-black">
@@ -415,7 +440,11 @@
 
   </div>
 
-  @if (config('midtrans.client_key') && !config('midtrans.is_production'))
+  @if (
+      $reservation->sumber === 'online'
+      && config('midtrans.client_key')
+      && !config('midtrans.is_production')
+    )
 
     {{-- Memuat JavaScript Midtrans Sandbox --}}
     <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('midtrans.client_key') }}">

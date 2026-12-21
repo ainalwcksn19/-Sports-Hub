@@ -153,6 +153,42 @@ class MidtransService
         // Hasil akhir tetap harus diperiksa melalui GET Status
     }
 
+    // Meminta pembatalan transaksi yang masih pending
+    public function cancelTransaction(string $orderId): void
+    {
+        $this->client()->post(
+            self::API_URL . '/'
+                . rawurlencode($orderId)
+                . '/cancel'
+        );
+
+        // Status akhir diperiksa kembali melalui GET Status
+    }
+
+    // Membatalkan sesi Snap yang belum membentuk transaksi pembayaran
+    public function cancelSnapSession(string $token): bool
+    {
+        $response = $this->client()->post(
+            self::SNAP_URL . '/'
+                . rawurlencode($token)
+                . '/cancel'
+        );
+
+        // Memastikan Midtrans mengonfirmasi pembatalan sesi
+        if (
+            $response->successful()
+            && filled($response->json('canceled_at'))
+        ) {
+            return true;
+        }
+
+        // Memeriksa sesi yang sebelumnya sudah dibatalkan
+        $errors = (array) $response->json('error_messages');
+
+        return $response->clientError()
+            && in_array('token already canceled', $errors, true);
+    }
+
     // Memeriksa keaslian webhook Midtrans
     public function validSignature(array $data): bool
     {

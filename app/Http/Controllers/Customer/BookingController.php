@@ -281,10 +281,9 @@ class BookingController extends Controller
             403
         );
 
-        // Memastikan pelanggan hanya melihat booking miliknya sendiri
+        // Memastikan pelanggan hanya melihat reservasi miliknya
         abort_unless(
-            (int) $reservation->customer_id === (int) $customer->id
-                && $reservation->sumber === 'online',
+            (int) $reservation->customer_id === (int) $customer->id,
             404
         );
 

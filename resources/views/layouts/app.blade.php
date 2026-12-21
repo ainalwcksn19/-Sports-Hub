@@ -52,7 +52,7 @@
                 @endif
 
                 @if (auth()->check() && auth()->user()->role === 'pelanggan' && Route::has('reservations.index'))
-                    @php $reservationsActive = request()->routeIs('reservations.*'); @endphp
+                    @php $reservationsActive = request()->routeIs('reservations.*', 'booking.show'); @endphp
                     <a href="{{ route('reservations.index') }}"
                         class="relative inline-flex items-center py-2 text-sm whitespace-nowrap transition-colors {{ $reservationsActive ? 'text-[#0A0A0A] font-semibold' : 'text-gray-500 hover:text-[#0A0A0A] font-medium' }}">
                         Reservasi Saya
@@ -138,7 +138,7 @@
 
             @if (auth()->check() && auth()->user()->role === 'pelanggan' && Route::has('reservations.index'))
                 <a href="{{ route('reservations.index') }}"
-                    class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('reservations.*') ? 'bg-yellow-50 text-[#0A0A0A] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0A0A0A]' }}">
+                    class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('reservations.*', 'booking.show') ? 'bg-yellow-50 text-[#0A0A0A] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0A0A0A]' }}">
                     Reservasi Saya
                 </a>
             @endif
