@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Equipment;
 use App\Models\Reservation;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -44,7 +46,7 @@ class EquipmentStockService
         return $items;
     }
 
-    // Menghitung ketersediaan peralatan berdasarkan jadwal
+    // Menghitung stok yang tersedia pada jadwal tertentu
     public function availableFor(
         Equipment $equipment,
         string $date,
@@ -54,123 +56,50 @@ class EquipmentStockService
         bool $lock = false
     ): int {
 
-        // Peralatan rusak berat tidak dapat disewa
         if ($equipment->kondisi === 'rusak_berat') {
             return 0;
         }
 
         $start = substr($start, 0, 5);
+
         $end = substr($end, 0, 5);
 
         if ($start >= $end) {
             return 0;
         }
 
-        // Mengambil pemakaian peralatan pada tanggal yang sama
-        $query = DB::table('equipment_reservation as er')
-            ->join(
-                'reservations as r',
-                'r.id',
-                '=',
-                'er.reservation_id'
-            )
-            ->where('er.equipment_id', $equipment->id)
-            ->whereDate('r.tanggal', $date)
-            ->whereNull('er.dikembalikan_pada')
-            ->where(function ($query) {
+        // Mengambil pemakaian peralatan berdasarkan tanggal
+        $query = $this->usageQuery($equipment->id)
+            ->whereDate(
+                'reservations.tanggal',
+                $date
+            );
 
-                // Reservasi yang sudah dikonfirmasi
-                $query->where('r.status', 'dipesan')
-
-                    // Reservasi yang masih menunggu pembayaran
-                    ->orWhere(function ($query) {
-                        $query
-                            ->where(
-                                'r.status',
-                                'menunggu_pembayaran'
-                            )
-                            ->where(function ($query) {
-                                $query
-                                    ->whereNull(
-                                        'r.batas_pembayaran'
-                                    )
-                                    ->orWhere(
-                                        'r.batas_pembayaran',
-                                        '>',
-                                        now()
-                                    );
-                            });
-                    });
-            });
-
-        // Mengabaikan reservasi yang sedang diedit
+        // Mengabaikan reservasi yang sedang diperbarui
         if ($ignoreReservationId !== null) {
             $query->where(
-                'r.id',
+                'reservations.id',
                 '!=',
                 $ignoreReservationId
             );
         }
 
-        // Mengunci data ketika ketersediaan diperiksa untuk penyimpanan
         if ($lock) {
             $query->lockForUpdate();
         }
 
         $reservations = $query->get([
-            'r.jam_mulai',
-            'r.jam_selesai',
+            'reservations.jam_mulai',
+            'reservations.jam_selesai',
             'er.jumlah',
         ]);
 
-        $events = [];
+        $maximumUsed = $this->peakUsage(
+            $reservations,
+            $start,
+            $end
+        );
 
-        foreach ($reservations as $reservation) {
-
-            // Membatasi waktu pemakaian pada rentang jadwal yang dipilih
-            $from = max(
-                $start,
-                substr($reservation->jam_mulai, 0, 5)
-            );
-
-            $to = min(
-                $end,
-                substr($reservation->jam_selesai, 0, 5)
-            );
-
-            // Mengabaikan jadwal yang tidak bertabrakan
-            if ($from >= $to) {
-                continue;
-            }
-
-            $quantity = (int) $reservation->jumlah;
-
-            // Peralatan mulai digunakan
-            $events[$from] = ($events[$from] ?? 0)
-                + $quantity;
-
-            // Peralatan selesai digunakan
-            $events[$to] = ($events[$to] ?? 0)
-                - $quantity;
-        }
-
-        // Mengurutkan perubahan penggunaan berdasarkan waktu
-        ksort($events, SORT_STRING);
-
-        $used = 0;
-        $maximumUsed = 0;
-
-        // Menghitung penggunaan peralatan terbanyak secara bersamaan
-        foreach ($events as $change) {
-            $used += $change;
-
-            $maximumUsed = max(
-                $maximumUsed,
-                $used
-            );
-        }
-
-        // Menghitung stok yang tersedia sepanjang jadwal tersebut
         return max(
             0,
             $equipment->stok - $maximumUsed
@@ -294,6 +223,75 @@ class EquipmentStockService
         });
     }
 
+    // Memvalidasi perubahan stok fisik dan kondisi peralatan
+    public function validateInventoryChange(
+        Equipment $equipment,
+        int $newStock,
+        string $newCondition
+    ): void {
+
+        $now = CarbonImmutable::now(
+            config('fields.timezone')
+        );
+
+        $today = $now->toDateString();
+
+        // Mengambil pemakaian peralatan hari ini dan mendatang
+        $reservations = $this->usageQuery($equipment->id)
+            ->whereDate(
+                'reservations.tanggal',
+                '>=',
+                $today
+            )
+            ->lockForUpdate()
+            ->get([
+                'reservations.tanggal',
+                'reservations.jam_mulai',
+                'reservations.jam_selesai',
+                'er.jumlah',
+            ])
+            ->groupBy('tanggal');
+
+        $maximumUsed = 0;
+
+        // Memeriksa penggunaan tertinggi pada setiap tanggal
+        foreach ($reservations as $date => $items) {
+
+            // Mengabaikan pemakaian yang sudah berakhir hari ini
+            $start = $date === $today
+                ? $now->format('H:i')
+                : '00:00';
+
+            $maximumUsed = max(
+                $maximumUsed,
+                $this->peakUsage(
+                    $items,
+                    $start,
+                    '24:00'
+                )
+            );
+        }
+
+        // Mencegah perubahan stok di bawah jumlah pemesanan aktif
+        if ($newStock < $maximumUsed) {
+            throw ValidationException::withMessages([
+                'stok' =>
+                "Stok minimal {$maximumUsed} unit karena terdapat reservasi aktif.",
+            ]);
+        }
+
+        // Mencegah penonaktifan peralatan yang masih dibutuhkan
+        if (
+            $newCondition === 'rusak_berat' &&
+            $maximumUsed > 0
+        ) {
+            throw ValidationException::withMessages([
+                'kondisi' =>
+                'Peralatan masih digunakan pada reservasi aktif. Sesuaikan reservasi terlebih dahulu.',
+            ]);
+        }
+    }
+
     // Membebaskan peralatan dari reservasi yang berakhir
     public function release(Reservation $reservation): int
     {
@@ -304,6 +302,77 @@ class EquipmentStockService
                 'dikembalikan_pada' => now(),
                 'updated_at' => now(),
             ]);
+    }
+
+    // Mengambil pemakaian peralatan pada reservasi yang masih aktif
+    private function usageQuery(int $equipmentId)
+    {
+        return Reservation::query()
+            ->blocking()
+            ->where('reservations.status', '!=', 'selesai')
+            ->join(
+                'equipment_reservation as er',
+                'er.reservation_id',
+                '=',
+                'reservations.id'
+            )
+            ->where('er.equipment_id', $equipmentId)
+            ->whereNull('er.dikembalikan_pada')
+            ->toBase();
+    }
+
+    // Menghitung jumlah pemakaian peralatan tertinggi secara bersamaan
+    private function peakUsage(
+        Collection $reservations,
+        string $start,
+        string $end
+    ): int {
+
+        $events = [];
+
+        foreach ($reservations as $reservation) {
+
+            $from = max(
+                $start,
+                substr($reservation->jam_mulai, 0, 5)
+            );
+
+            $to = min(
+                $end,
+                substr($reservation->jam_selesai, 0, 5)
+            );
+
+            // Mengabaikan penggunaan di luar rentang jadwal
+            if ($from >= $to) {
+                continue;
+            }
+
+            $quantity = (int) $reservation->jumlah;
+
+            $events[$from] = ($events[$from] ?? 0)
+                + $quantity;
+
+            $events[$to] = ($events[$to] ?? 0)
+                - $quantity;
+        }
+
+        ksort($events, SORT_STRING);
+
+        $used = 0;
+
+        $maximumUsed = 0;
+
+        foreach ($events as $change) {
+
+            $used += $change;
+
+            $maximumUsed = max(
+                $maximumUsed,
+                $used
+            );
+        }
+
+        return $maximumUsed;
     }
 
     // Mengganti daftar peralatan ketika reservasi diperbarui

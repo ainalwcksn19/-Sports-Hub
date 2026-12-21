@@ -2,12 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Reservation extends Model
 {
+    // Daftar status reservasi yang digunakan oleh sistem
+    public const STATUSES = [
+        'menunggu_pembayaran',
+        'dipesan',
+        'selesai',
+        'batal',
+        'kedaluwarsa',
+    ];
+
     // Kolom yang dapat diisi melalui proses penyimpanan data
     protected $fillable = [
         'customer_id',
@@ -29,6 +39,32 @@ class Reservation extends Model
             'total_biaya' => 'decimal:2',
             'batas_pembayaran' => 'datetime',
         ];
+    }
+
+    // Mengambil reservasi yang masih memblokir jadwal
+    public function scopeBlocking(Builder $query): Builder
+    {
+        return $query
+            ->whereIn(
+                'reservations.status',
+                config('fields.blocking_statuses')
+            )
+            ->where(function ($query) {
+                $query
+                    ->where(
+                        'reservations.status',
+                        '!=',
+                        'menunggu_pembayaran'
+                    )
+                    ->orWhereNull(
+                        'reservations.batas_pembayaran'
+                    )
+                    ->orWhere(
+                        'reservations.batas_pembayaran',
+                        '>',
+                        now()
+                    );
+            });
     }
 
     // Setiap reservasi dimiliki oleh satu pelanggan

@@ -8,6 +8,7 @@ use App\Models\Reservation;
 use App\Models\Field;
 use App\Models\Equipment;
 use App\Services\EquipmentStockService;
+use App\Services\ReservationScheduleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -15,15 +16,16 @@ use Illuminate\Validation\ValidationException;
 
 class ReservationController extends Controller
 {
-    // Menggunakan service untuk mengelola peralatan reservasi
+    // Service pengelolaan jadwal dan peralatan
     public function __construct(
-        private EquipmentStockService $stock
+        private EquipmentStockService $stock,
+        private ReservationScheduleService $schedule
     ) {}
 
-    // Mengambil daftar lapangan beserta tarifnya
-    private function fields()
+    // Mengambil daftar lapangan dan tarif
+    private function fields(?Reservation $reservation = null)
     {
-        return DB::table('fields')
+        $fields = DB::table('fields')
             ->select([
                 'id',
                 'status',
@@ -32,9 +34,23 @@ class ReservationController extends Controller
             ])
             ->orderBy('nama')
             ->get();
+
+        // Menampilkan tarif historis pada lapangan yang sudah dipesan
+        if ($reservation) {
+
+            $rate = $this->historicalRate($reservation);
+
+            foreach ($fields as $field) {
+                if ($field->id == $reservation->field_id) {
+                    $field->hourly_rate = $rate;
+                }
+            }
+        }
+
+        return $fields;
     }
 
-    // Mengambil daftar peralatan yang dapat dipilih
+    // Mengambil daftar peralatan dan tarif sebelumnya
     private function equipmentOptions(
         ?Reservation $reservation = null
     ) {
@@ -45,7 +61,6 @@ class ReservationController extends Controller
 
             $rates = $this->stock->rates($reservation);
 
-            // Menampilkan tarif peralatan sesuai riwayat reservasi
             foreach ($equipments as $equipment) {
                 if (isset($rates[$equipment->id])) {
                     $equipment->tarif =
@@ -57,30 +72,24 @@ class ReservationController extends Controller
         return $equipments;
     }
 
-    // Memvalidasi data yang dikirim melalui form reservasi
+    // Memvalidasi data reservasi offline
     private function validated(Request $request): array
     {
         return $request->validate([
-            'customer_id' => [
-                'required',
-                'exists:customers,id',
-            ],
+            'customer_id' =>
+            'required|integer|exists:customers,id',
 
-            'field_id' => [
-                'required',
-                'integer',
-                'exists:fields,id',
-            ],
+            'field_id' =>
+            'required|integer|exists:fields,id',
 
-            'tanggal' => 'required|date_format:Y-m-d',
+            'tanggal' =>
+            'required|date_format:Y-m-d',
 
-            'jam_mulai' => 'required|date_format:H:i',
+            'jam_mulai' =>
+            'required|date_format:H:i',
 
-            'jam_selesai' => [
-                'required',
-                'date_format:H:i',
-                'after:jam_mulai',
-            ],
+            'jam_selesai' =>
+            'required|date_format:H:i|after:jam_mulai',
 
             'status' => [
                 'required',
@@ -98,14 +107,14 @@ class ReservationController extends Controller
         ]);
     }
 
-    // Menghitung biaya lapangan berdasarkan durasi dan tarif
-    private function totalBiaya(
-        Field $field,
+    // Menghitung durasi penggunaan lapangan
+    private function duration(
         string $start,
         string $end
     ): float {
 
         $startParts = explode(':', $start);
+
         $endParts = explode(':', $end);
 
         $startMinutes =
@@ -116,86 +125,74 @@ class ReservationController extends Controller
             (int) $endParts[0] * 60
             + (int) $endParts[1];
 
-        $durationHours =
-            ($endMinutes - $startMinutes) / 60;
+        return ($endMinutes - $startMinutes) / 60;
+    }
+
+    // Menghitung tarif lapangan dari riwayat transaksi
+    private function historicalRate(
+        Reservation $reservation
+    ): float {
+
+        $equipmentCost = $this->stock->subtotal(
+            $reservation
+        );
+
+        $fieldCost = (float) $reservation->total_biaya
+            - $equipmentCost;
+
+        $duration = $this->duration(
+            $reservation->jam_mulai,
+            $reservation->jam_selesai
+        );
+
+        return $duration > 0
+            ? max(0, $fieldCost / $duration)
+            : (float) $reservation->field->tarif_per_jam;
+    }
+
+    // Menghitung biaya penggunaan lapangan
+    private function totalBiaya(
+        float $rate,
+        string $start,
+        string $end
+    ): float {
 
         return round(
-            (float) $field->tarif_per_jam
-                * $durationHours,
+            $rate * $this->duration($start, $end),
             2
         );
     }
 
-    // Memeriksa bentrok jadwal pada lapangan yang sama
-    private function validateNoConflict(
-        array $data,
-        ?int $ignoreId = null
-    ): void {
-
-        $conflict = Reservation::query()
-            ->where('field_id', $data['field_id'])
-            ->whereDate('tanggal', $data['tanggal'])
-            ->whereIn(
-                'status',
-                config('fields.blocking_statuses')
-            )
-            ->where(
-                'jam_mulai',
-                '<',
-                $data['jam_selesai']
-            )
-            ->where(
-                'jam_selesai',
-                '>',
-                $data['jam_mulai']
-            )
-            ->when($ignoreId, function ($query) use ($ignoreId) {
-                $query->where('id', '!=', $ignoreId);
-            })
-            ->lockForUpdate()
-            ->first(['id']);
-
-        if ($conflict) {
+    // Memastikan total biaya sesuai kapasitas kolom database
+    private function validateTotal(float $total): void
+    {
+        if (
+            $total < 0 ||
+            $total > 9999999999.99
+        ) {
             throw ValidationException::withMessages([
-                'jam_mulai' =>
-                'Jadwal bentrok! Lapangan sudah dipesan pada jam tersebut.',
+                'field_id' =>
+                'Total biaya reservasi melebihi batas yang dapat disimpan.',
             ]);
         }
     }
 
-    // Memeriksa apakah jadwal sesuai dengan jam operasional
-    private function validateOperatingHours(
-        array $data
+    // Membatasi perubahan reservasi yang sudah berakhir
+    private function assertEditable(
+        Reservation $reservation
     ): void {
 
-        $opening = sprintf(
-            '%02d:00',
-            config('fields.opening_hour')
-        );
-
-        $closing = sprintf(
-            '%02d:00',
-            config('fields.closing_hour')
-        );
-
-        if (
-            $data['jam_mulai'] < $opening ||
-            $data['jam_selesai'] > $closing
-        ) {
+        if ($reservation->sumber !== 'offline') {
             throw ValidationException::withMessages([
-                'jam_mulai' =>
-                "Reservasi harus berada pada jam {$opening} - {$closing}.",
+                'status' =>
+                'Reservasi online harus diproses melalui alur pembayaran.',
             ]);
         }
 
-        // Memastikan jadwal menggunakan kelipatan satu jam
-        if (
-            substr($data['jam_mulai'], 3, 2) !== '00' ||
-            substr($data['jam_selesai'], 3, 2) !== '00'
-        ) {
+        if ($reservation->status !== 'dipesan') {
             throw ValidationException::withMessages([
-                'jam_mulai' =>
-                'Jadwal reservasi harus menggunakan kelipatan satu jam.',
+                'status' =>
+                'Reservasi yang sudah berakhir tidak dapat diperbarui.',
             ]);
         }
     }
@@ -203,50 +200,44 @@ class ReservationController extends Controller
     // READ: Menampilkan daftar reservasi
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:100',
+            'tanggal' => 'nullable|date_format:Y-m-d',
+            'status' => [
+                'nullable',
+                Rule::in(Reservation::STATUSES),
+            ],
+        ]);
+
         $query = Reservation::with('customer')
             ->orderByDesc('tanggal')
             ->orderByDesc('jam_mulai');
 
-        // Mencari reservasi berdasarkan identitas pelanggan
-        if ($request->filled('search')) {
+        if (!empty($filters['search'])) {
 
-            $search = $request->input('search');
+            $search = $filters['search'];
 
             $query->whereHas(
                 'customer',
                 function ($query) use ($search) {
                     $query
-                        ->where(
-                            'nama',
-                            'like',
-                            "%{$search}%"
-                        )
-                        ->orWhere(
-                            'no_hp',
-                            'like',
-                            "%{$search}%"
-                        );
+                        ->where('nama', 'like', "%{$search}%")
+                        ->orWhere('no_hp', 'like', "%{$search}%");
                 }
             );
         }
 
-        // Menyaring reservasi berdasarkan tanggal
-        if ($request->filled('tanggal')) {
+        if (!empty($filters['tanggal'])) {
             $query->whereDate(
                 'tanggal',
-                $request->tanggal
+                $filters['tanggal']
             );
         }
 
-        // Menyaring reservasi berdasarkan status
-        if (in_array($request->status, [
-            'dipesan',
-            'selesai',
-            'batal',
-        ], true)) {
+        if (!empty($filters['status'])) {
             $query->where(
                 'status',
-                $request->status
+                $filters['status']
             );
         }
 
@@ -254,15 +245,11 @@ class ReservationController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // Mengambil nama lapangan untuk ditampilkan pada tabel
         $fieldNames = Field::pluck('nama', 'id');
 
         return view(
             'admin.reservations.index',
-            compact(
-                'reservations',
-                'fieldNames'
-            )
+            compact('reservations', 'fieldNames')
         );
     }
 
@@ -288,12 +275,11 @@ class ReservationController extends Controller
         );
     }
 
-    // STORE: Menyimpan reservasi baru
+    // STORE: Menyimpan reservasi offline
     public function store(Request $request)
     {
         $data = $this->validated($request);
 
-        // Memisahkan pilihan peralatan dari data reservasi
         $items = $this->stock->normalize(
             $data['equipment'] ?? null
         );
@@ -302,39 +288,60 @@ class ReservationController extends Controller
 
         DB::transaction(function () use ($data, $items) {
 
-            // Mengunci lapangan selama proses penyimpanan
+            // Mengunci lapangan sebelum memeriksa jadwal
             $field = Field::query()
                 ->lockForUpdate()
                 ->findOrFail($data['field_id']);
 
-            if ($data['status'] !== 'batal') {
-
-                // Memastikan lapangan masih aktif
-                if ($field->status !== 'aktif') {
-                    throw ValidationException::withMessages([
-                        'field_id' =>
-                        'Lapangan sedang tidak aktif.',
-                    ]);
-                }
-
-                $this->validateOperatingHours($data);
-
-                $this->validateNoConflict($data);
-            }
-
-            // Reservasi yang dibuat admin berasal dari pemesanan offline
-            $data['sumber'] = 'offline';
-
-            // Menghitung biaya penyewaan lapangan
-            $data['total_biaya'] = $this->totalBiaya(
-                $field,
+            $this->schedule->validateHours(
                 $data['jam_mulai'],
                 $data['jam_selesai']
             );
 
+            $this->schedule->validateStatusTime(
+                $data['tanggal'],
+                $data['jam_selesai'],
+                $data['status']
+            );
+
+            // Memeriksa ketersediaan jika reservasi tidak batal
+            if ($data['status'] !== 'batal') {
+                $this->schedule->assertAvailable(
+                    $field,
+                    $data['tanggal'],
+                    $data['jam_mulai'],
+                    $data['jam_selesai'],
+                    null,
+                    true
+                );
+            }
+
+            if (
+                $data['status'] === 'batal' &&
+                $items !== []
+            ) {
+                throw ValidationException::withMessages([
+                    'equipment' =>
+                    'Reservasi batal tidak dapat menyewa peralatan.',
+                ]);
+            }
+
+            // Menghitung biaya lapangan
+            $fieldCost = $this->totalBiaya(
+                (float) $field->tarif_per_jam,
+                $data['jam_mulai'],
+                $data['jam_selesai']
+            );
+
+            $this->validateTotal($fieldCost);
+
+            $data['sumber'] = 'offline';
+
+            $data['total_biaya'] = $fieldCost;
+
             $reservation = Reservation::create($data);
 
-            // Menyimpan peralatan jika reservasi tidak dibatalkan
+            // Mencatat peralatan yang dipesan
             if ($data['status'] !== 'batal') {
 
                 $equipmentCost = $this->stock->reserve(
@@ -342,9 +349,15 @@ class ReservationController extends Controller
                     $items
                 );
 
+                $total = round(
+                    $fieldCost + $equipmentCost,
+                    2
+                );
+
+                $this->validateTotal($total);
+
                 $reservation->update([
-                    'total_biaya' =>
-                    $data['total_biaya'] + $equipmentCost,
+                    'total_biaya' => $total,
                 ]);
             }
         }, 3);
@@ -357,18 +370,29 @@ class ReservationController extends Controller
             );
     }
 
-    // EDIT: Menampilkan data reservasi yang akan diperbarui
+    // EDIT: Menampilkan form perubahan reservasi
     public function edit(Reservation $reservation)
     {
+        if (
+            $reservation->sumber !== 'offline' ||
+            $reservation->status !== 'dipesan'
+        ) {
+            return redirect()
+                ->route('admin.reservations.index')
+                ->with(
+                    'error',
+                    'Reservasi tidak dapat diperbarui.'
+                );
+        }
+
         $customers = Customer::orderBy('nama')->get();
 
-        $fields = $this->fields();
+        $fields = $this->fields($reservation);
 
         $equipments = $this->equipmentOptions(
             $reservation
         );
 
-        // Mengambil kembali pilihan peralatan sebelumnya
         $held = $this->stock->quantities(
             $reservation
         );
@@ -385,7 +409,7 @@ class ReservationController extends Controller
         );
     }
 
-    // UPDATE: Memperbarui data reservasi
+    // UPDATE: Memperbarui reservasi yang masih aktif
     public function update(
         Request $request,
         Reservation $reservation
@@ -405,104 +429,114 @@ class ReservationController extends Controller
             $items
         ) {
 
-            // Mengambil dan mengunci data reservasi terbaru
+            // Mengunci reservasi selama proses perubahan
             $reservation = Reservation::query()
                 ->lockForUpdate()
                 ->findOrFail($reservation->id);
 
-            // Mengunci lapangan yang digunakan pada jadwal baru
+            $this->assertEditable($reservation);
+
+            // Mengunci lapangan yang akan digunakan
             $field = Field::query()
                 ->lockForUpdate()
                 ->findOrFail($data['field_id']);
 
-            // Memeriksa perubahan lapangan, tanggal, atau jam
-            $scheduleChanged =
+            $fieldChanged =
                 (int) $reservation->field_id
-                !== (int) $data['field_id'] ||
+                !== (int) $data['field_id'];
 
+            // Memeriksa perubahan jadwal
+            $scheduleChanged =
+                $fieldChanged ||
                 $reservation->tanggal->format('Y-m-d')
                 !== $data['tanggal'] ||
-
                 substr($reservation->jam_mulai, 0, 5)
                 !== $data['jam_mulai'] ||
-
                 substr($reservation->jam_selesai, 0, 5)
                 !== $data['jam_selesai'];
 
-            if ($data['status'] !== 'batal') {
-
-                // Mencegah penggunaan lapangan nonaktif pada jadwal baru
-                if (
-                    $field->status !== 'aktif' &&
-                    (
-                        $scheduleChanged ||
-                        (
-                            $data['status'] === 'dipesan' &&
-                            $reservation->status !== 'dipesan'
-                        )
-                    )
-                ) {
-                    throw ValidationException::withMessages([
-                        'field_id' =>
-                        'Lapangan sedang tidak aktif.',
-                    ]);
-                }
-
-                if (
-                    $scheduleChanged ||
-                    $reservation->status === 'batal'
-                ) {
-                    $this->validateOperatingHours($data);
-                }
-
-                $this->validateNoConflict(
-                    $data,
-                    $reservation->id
-                );
-            }
-
-            // Mengambil biaya peralatan yang tercatat sebelumnya
-            $oldEquipmentCost = $this->stock->subtotal(
+            $oldItems = $this->stock->quantities(
                 $reservation
             );
 
-            // Mempertahankan biaya lapangan jika jadwal tidak berubah
-            $fieldCost = $scheduleChanged
-                ? $this->totalBiaya(
-                    $field,
-                    $data['jam_mulai'],
-                    $data['jam_selesai']
-                )
-                : (float) $reservation->total_biaya
-                - $oldEquipmentCost;
+            ksort($oldItems);
 
-            // Menyimpan jadwal baru sebelum memeriksa peralatan
-            $reservation->update($data);
+            // Mempertahankan riwayat ketika reservasi diakhiri
+            if ($data['status'] !== 'dipesan') {
 
-            if (in_array($data['status'], [
-                'batal',
-                'selesai',
-            ], true)) {
+                if (
+                    $scheduleChanged ||
+                    (int) $reservation->customer_id
+                    !== (int) $data['customer_id'] ||
+                    $oldItems !== $items
+                ) {
+                    throw ValidationException::withMessages([
+                        'status' =>
+                        'Simpan perubahan data terlebih dahulu sebelum menyelesaikan atau membatalkan reservasi.',
+                    ]);
+                }
 
-                // Membebaskan peralatan dan mempertahankan riwayat biaya
+                $this->schedule->validateStatusTime(
+                    $data['tanggal'],
+                    $data['jam_selesai'],
+                    $data['status']
+                );
+
+                $reservation->update([
+                    'status' => $data['status'],
+                ]);
+
+                // Membebaskan penggunaan peralatan
                 $this->stock->release($reservation);
 
-                $equipmentCost = $oldEquipmentCost;
-            } else {
-
-                // Memeriksa ulang ketersediaan pada jadwal yang diperbarui
-                $equipmentCost = $this->stock->replace(
-                    $reservation,
-                    $items
-                );
+                return;
             }
 
-            // Menyimpan total biaya lapangan dan peralatan
+            // Memvalidasi waktu dan jadwal yang baru
+            $this->schedule->validateStatusTime(
+                $data['tanggal'],
+                $data['jam_selesai'],
+                $data['status']
+            );
+
+            $this->schedule->assertAvailable(
+                $field,
+                $data['tanggal'],
+                $data['jam_mulai'],
+                $data['jam_selesai'],
+                $reservation->id,
+                true,
+                !$scheduleChanged
+            );
+
+            // Menggunakan tarif lama jika lapangan tidak berubah
+            $rate = $fieldChanged
+                ? (float) $field->tarif_per_jam
+                : $this->historicalRate($reservation);
+
+            $fieldCost = $this->totalBiaya(
+                $rate,
+                $data['jam_mulai'],
+                $data['jam_selesai']
+            );
+
+            // Menyimpan jadwal sebelum memvalidasi peralatan
+            $reservation->update($data);
+
+            $equipmentCost = $this->stock->replace(
+                $reservation,
+                $items
+            );
+
+            $total = round(
+                $fieldCost + $equipmentCost,
+                2
+            );
+
+            $this->validateTotal($total);
+
             $reservation->update([
-                'total_biaya' => round(
-                    $fieldCost + $equipmentCost,
-                    2
-                ),
+                'total_biaya' => $total,
             ]);
         }, 3);
 
@@ -514,20 +548,36 @@ class ReservationController extends Controller
             );
     }
 
-    // DELETE: Menghapus reservasi
+    // DELETE: Menghapus reservasi offline
     public function destroy(Reservation $reservation)
     {
-        DB::transaction(function () use ($reservation) {
+        $deleted = DB::transaction(
+            function () use ($reservation) {
 
-            $reservation = Reservation::query()
-                ->lockForUpdate()
-                ->findOrFail($reservation->id);
+                $reservation = Reservation::query()
+                    ->lockForUpdate()
+                    ->findOrFail($reservation->id);
 
-            // Membebaskan peralatan sebelum menghapus reservasi
-            $this->stock->release($reservation);
+                // Reservasi online harus dikelola melalui alur pembayaran
+                if ($reservation->sumber !== 'offline') {
+                    return false;
+                }
 
-            $reservation->delete();
-        }, 3);
+                $this->stock->release($reservation);
+
+                $reservation->delete();
+
+                return true;
+            },
+            3
+        );
+
+        if (!$deleted) {
+            return back()->with(
+                'error',
+                'Reservasi online tidak dapat dihapus secara langsung.'
+            );
+        }
 
         return redirect()
             ->route('admin.reservations.index')
