@@ -44,8 +44,11 @@ class FieldSlotService
                 $date
             );
 
-        $now = CarbonImmutable::now(
+        // Menentukan batas waktu pemesanan slot secara online
+        $cutoff = CarbonImmutable::now(
             config('fields.timezone')
+        )->addMinutes(
+            (int) config('fields.payment_timeout_minutes')
         );
 
         $slots = [];
@@ -61,11 +64,11 @@ class FieldSlotService
 
             $end = sprintf('%02d:00', $hour + 1);
 
-            // Memeriksa apakah waktu slot sudah berlalu
+            // Memeriksa apakah waktu pemesanan slot sudah ditutup
             $past = CarbonImmutable::parse(
                 "{$date} {$start}",
                 config('fields.timezone')
-            )->lessThanOrEqualTo($now);
+            )->lessThanOrEqualTo($cutoff);
 
             // Memeriksa bentrok menggunakan service jadwal
             $occupied = $this->schedule->isOccupied(

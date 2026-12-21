@@ -13,6 +13,7 @@ use App\Http\Controllers\Auth\RegisterController;
 // Controller pelanggan
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Admin\CustomerController;
+use App\Http\Controllers\Customer\BookingController;
 
 // Controller lapangan
 use App\Http\Controllers\FieldController;
@@ -144,24 +145,43 @@ Route::middleware(['auth', 'role:pelanggan'])
 
 /*
 |--------------------------------------------------------------------------
-| Route Reservasi Pelanggan
+| Route Booking dan Reservasi Pelanggan
 |--------------------------------------------------------------------------
-| Halaman riwayat reservasi pelanggan.
-| Sementara menggunakan placeholder.
+| Hanya dapat diakses oleh pengguna dengan role pelanggan.
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'role:pelanggan'])->group(function () {
+Route::middleware(['auth', 'role:pelanggan'])
+    ->group(function () {
 
-    Route::get('/reservations', function () {
-        return view('placeholders.coming-soon', [
-            'layout' => 'layouts.app',
-            'module' => 'Reservasi Saya',
-            'detail' => 'Riwayat dan pengelolaan reservasi lapangan pribadi.',
-        ]);
-    })->name('reservations.index');
-});
+        // Menampilkan form booking berdasarkan lapangan
+        Route::get(
+            '/fields/{field}/booking',
+            [BookingController::class, 'create']
+        )->name('booking.create');
 
+        // Menyimpan reservasi online pelanggan
+        Route::post(
+            '/fields/{field}/booking',
+            [BookingController::class, 'store']
+        )->name('booking.store');
+
+        // Menampilkan konfirmasi booking
+        Route::get(
+            '/booking/{reservation}',
+            [BookingController::class, 'show']
+        )->name('booking.show');
+
+        // Menampilkan riwayat reservasi pelanggan
+        Route::get('/reservations', function () {
+
+            return view('placeholders.coming-soon', [
+                'layout' => 'layouts.app',
+                'module' => 'Reservasi Saya',
+                'detail' => 'Riwayat dan pengelolaan reservasi lapangan pribadi.',
+            ]);
+        })->name('reservations.index');
+    });
 
 /*
 |--------------------------------------------------------------------------

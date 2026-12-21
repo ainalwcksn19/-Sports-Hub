@@ -35,6 +35,9 @@ return [
   // Zona waktu operasional
   'timezone' => 'Asia/Jakarta',
 
+  // Batas pembayaran reservasi online dalam menit
+  'payment_timeout_minutes' => 15,
+
   // Status reservasi yang memblokir jadwal
   'blocking_statuses' => [
     'menunggu_pembayaran',
