@@ -7,57 +7,206 @@ use App\Models\Reservation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Mengelola stok peralatan yang disewa pada sebuah reservasi.
- *
- * Aturan:
- * - Stok berkurang saat peralatan dipesan (reserve).
- * - Stok kembali saat reservasi batal atau kedaluwarsa (release).
- * - Pengembalian dicatat di kolom dikembalikan_pada, sehingga
- *   release yang dipanggil berulang kali tidak menambah stok dua kali.
- */
 class EquipmentStockService
 {
-    /**
-     * Merapikan input form menjadi [equipment_id => jumlah].
-     * Jumlah nol atau negatif dibuang.
-     */
+    // Mengubah input peralatan menjadi pasangan ID dan jumlah
     public function normalize(?array $input): array
     {
         $items = [];
 
         foreach ($input ?? [] as $equipmentId => $quantity) {
-            $equipmentId = (int) $equipmentId;
+
             $quantity = (int) $quantity;
 
-            if ($equipmentId > 0 && $quantity > 0) {
-                $items[$equipmentId] = ($items[$equipmentId] ?? 0) + $quantity;
+            // Mengabaikan peralatan yang tidak dipilih
+            if ($quantity <= 0) {
+                continue;
             }
+
+            // Memastikan ID peralatan valid
+            if (
+                !ctype_digit((string) $equipmentId) ||
+                (int) $equipmentId <= 0
+            ) {
+                throw ValidationException::withMessages([
+                    'equipment' => 'ID peralatan tidak valid.',
+                ]);
+            }
+
+            $equipmentId = (int) $equipmentId;
+
+            $items[$equipmentId] = $quantity;
         }
 
+        // Mengurutkan ID agar proses penguncian data konsisten
         ksort($items);
 
         return $items;
     }
 
-    /**
-     * Mengurangi stok dan mencatat peralatan pada reservasi.
-     *
-     * @param  array<int,int>  $items  [equipment_id => jumlah]
-     * @return float Subtotal biaya peralatan
-     */
-    public function reserve(Reservation $reservation, array $items): float
-    {
+    // Menghitung ketersediaan peralatan berdasarkan jadwal
+    public function availableFor(
+        Equipment $equipment,
+        string $date,
+        string $start,
+        string $end,
+        ?int $ignoreReservationId = null,
+        bool $lock = false
+    ): int {
+
+        // Peralatan rusak berat tidak dapat disewa
+        if ($equipment->kondisi === 'rusak_berat') {
+            return 0;
+        }
+
+        $start = substr($start, 0, 5);
+        $end = substr($end, 0, 5);
+
+        if ($start >= $end) {
+            return 0;
+        }
+
+        // Mengambil pemakaian peralatan pada tanggal yang sama
+        $query = DB::table('equipment_reservation as er')
+            ->join(
+                'reservations as r',
+                'r.id',
+                '=',
+                'er.reservation_id'
+            )
+            ->where('er.equipment_id', $equipment->id)
+            ->whereDate('r.tanggal', $date)
+            ->whereNull('er.dikembalikan_pada')
+            ->where(function ($query) {
+
+                // Reservasi yang sudah dikonfirmasi
+                $query->where('r.status', 'dipesan')
+
+                    // Reservasi yang masih menunggu pembayaran
+                    ->orWhere(function ($query) {
+                        $query
+                            ->where(
+                                'r.status',
+                                'menunggu_pembayaran'
+                            )
+                            ->where(function ($query) {
+                                $query
+                                    ->whereNull(
+                                        'r.batas_pembayaran'
+                                    )
+                                    ->orWhere(
+                                        'r.batas_pembayaran',
+                                        '>',
+                                        now()
+                                    );
+                            });
+                    });
+            });
+
+        // Mengabaikan reservasi yang sedang diedit
+        if ($ignoreReservationId !== null) {
+            $query->where(
+                'r.id',
+                '!=',
+                $ignoreReservationId
+            );
+        }
+
+        // Mengunci data ketika ketersediaan diperiksa untuk penyimpanan
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        $reservations = $query->get([
+            'r.jam_mulai',
+            'r.jam_selesai',
+            'er.jumlah',
+        ]);
+
+        $events = [];
+
+        foreach ($reservations as $reservation) {
+
+            // Membatasi waktu pemakaian pada rentang jadwal yang dipilih
+            $from = max(
+                $start,
+                substr($reservation->jam_mulai, 0, 5)
+            );
+
+            $to = min(
+                $end,
+                substr($reservation->jam_selesai, 0, 5)
+            );
+
+            // Mengabaikan jadwal yang tidak bertabrakan
+            if ($from >= $to) {
+                continue;
+            }
+
+            $quantity = (int) $reservation->jumlah;
+
+            // Peralatan mulai digunakan
+            $events[$from] = ($events[$from] ?? 0)
+                + $quantity;
+
+            // Peralatan selesai digunakan
+            $events[$to] = ($events[$to] ?? 0)
+                - $quantity;
+        }
+
+        // Mengurutkan perubahan penggunaan berdasarkan waktu
+        ksort($events, SORT_STRING);
+
+        $used = 0;
+        $maximumUsed = 0;
+
+        // Menghitung penggunaan peralatan terbanyak secara bersamaan
+        foreach ($events as $change) {
+            $used += $change;
+
+            $maximumUsed = max(
+                $maximumUsed,
+                $used
+            );
+        }
+
+        // Menghitung stok yang tersedia sepanjang jadwal tersebut
+        return max(
+            0,
+            $equipment->stok - $maximumUsed
+        );
+    }
+
+    // Menyimpan peralatan yang digunakan pada reservasi
+    public function reserve(
+        Reservation $reservation,
+        array $items,
+        array $previousRates = []
+    ): float {
+
         $items = $this->normalize($items);
 
         if ($items === []) {
-            return 0.0;
+            return 0;
         }
 
-        return DB::transaction(function () use ($reservation, $items) {
+        if (!in_array($reservation->status, [
+            'dipesan',
+            'menunggu_pembayaran',
+            'selesai',
+        ], true)) {
+            throw ValidationException::withMessages([
+                'equipment' => 'Status reservasi tidak dapat menerima peralatan.',
+            ]);
+        }
 
-            // Kunci baris peralatan agar dua booking bersamaan tidak
-            // sama-sama lolos ketika stok tinggal sedikit.
+        return DB::transaction(function () use (
+            $reservation,
+            $items,
+            $previousRates
+        ) {
+
+            // Mengunci data peralatan agar tidak dipesan melebihi stok
             $equipments = Equipment::query()
                 ->whereIn('id', array_keys($items))
                 ->orderBy('id')
@@ -65,140 +214,156 @@ class EquipmentStockService
                 ->get()
                 ->keyBy('id');
 
-            // Periksa semua item dulu sebelum mengubah apa pun
             $errors = [];
 
             foreach ($items as $equipmentId => $quantity) {
+
                 $equipment = $equipments->get($equipmentId);
 
-                if (! $equipment) {
-                    $errors["equipment.{$equipmentId}"] = 'Peralatan tidak ditemukan.';
-                } elseif ($equipment->kondisi === 'rusak_berat') {
-                    $errors["equipment.{$equipmentId}"] = "{$equipment->nama} tidak dapat disewa karena rusak berat.";
-                } elseif ($quantity > $equipment->stok) {
-                    $errors["equipment.{$equipmentId}"] = "Stok {$equipment->nama} tidak cukup (tersisa {$equipment->stok}).";
+                if (!$equipment) {
+                    $errors["equipment.{$equipmentId}"] =
+                        'Peralatan tidak ditemukan.';
+
+                    continue;
+                }
+
+                if ($equipment->kondisi === 'rusak_berat') {
+                    $errors["equipment.{$equipmentId}"] =
+                        "{$equipment->nama} tidak dapat disewa.";
+
+                    continue;
+                }
+
+                // Reservasi selesai hanya mencatat riwayat pemakaian
+                $available = $reservation->status === 'selesai'
+                    ? $equipment->stok
+                    : $this->availableFor(
+                        $equipment,
+                        $reservation->tanggal->format('Y-m-d'),
+                        $reservation->jam_mulai,
+                        $reservation->jam_selesai,
+                        $reservation->id,
+                        true
+                    );
+
+                // Memastikan jumlah pemesanan tidak melebihi ketersediaan
+                if ($quantity > $available) {
+                    $errors["equipment.{$equipmentId}"] =
+                        "Stok {$equipment->nama} tidak mencukupi. "
+                        . "Tersedia {$available} unit pada jadwal ini.";
                 }
             }
 
             if ($errors !== []) {
-                throw ValidationException::withMessages($errors);
+                throw ValidationException::withMessages(
+                    $errors
+                );
             }
 
-            // Semua aman: kurangi stok dan catat pemakaian
-            $subtotal = 0.0;
+            $subtotal = 0;
             $now = now();
 
             foreach ($items as $equipmentId => $quantity) {
+
                 $equipment = $equipments->get($equipmentId);
 
-                $equipment->decrement('stok', $quantity);
+                // Mempertahankan tarif peralatan yang sudah pernah dipesan
+                $rate = $previousRates[$equipmentId]
+                    ?? $equipment->tarif;
 
+                // Mencatat peralatan tanpa mengurangi stok fisik
                 DB::table('equipment_reservation')->insert([
                     'reservation_id' => $reservation->id,
                     'equipment_id' => $equipmentId,
                     'jumlah' => $quantity,
-                    'tarif' => $equipment->tarif,
-                    'dikembalikan_pada' => null,
+                    'tarif' => $rate,
+
+                    'dikembalikan_pada' =>
+                    $reservation->status === 'selesai'
+                        ? $now
+                        : null,
+
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
 
-                $subtotal += (float) $equipment->tarif * $quantity;
+                $subtotal += (float) $rate * $quantity;
             }
 
             return round($subtotal, 2);
         });
     }
 
-    /**
-     * Mengembalikan stok peralatan reservasi yang belum dikembalikan.
-     * Aman dipanggil berulang kali.
-     *
-     * @return int Jumlah baris peralatan yang dikembalikan
-     */
+    // Membebaskan peralatan dari reservasi yang berakhir
     public function release(Reservation $reservation): int
     {
-        return DB::transaction(function () use ($reservation) {
-
-            // Hanya baris yang belum dikembalikan
-            $rows = DB::table('equipment_reservation')
-                ->where('reservation_id', $reservation->id)
-                ->whereNull('dikembalikan_pada')
-                ->orderBy('equipment_id')
-                ->lockForUpdate()
-                ->get();
-
-            if ($rows->isEmpty()) {
-                return 0;
-            }
-
-            $equipments = Equipment::query()
-                ->whereIn('id', $rows->pluck('equipment_id'))
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-
-            foreach ($rows as $row) {
-                $equipments->get($row->equipment_id)?->increment('stok', $row->jumlah);
-            }
-
-            // Tandai sudah dikembalikan
-            DB::table('equipment_reservation')
-                ->whereIn('id', $rows->pluck('id'))
-                ->update([
-                    'dikembalikan_pada' => now(),
-                    'updated_at' => now(),
-                ]);
-
-            return $rows->count();
-        });
+        return DB::table('equipment_reservation')
+            ->where('reservation_id', $reservation->id)
+            ->whereNull('dikembalikan_pada')
+            ->update([
+                'dikembalikan_pada' => now(),
+                'updated_at' => now(),
+            ]);
     }
 
-    /**
-     * Mengganti seluruh peralatan reservasi dengan daftar baru.
-     * Stok lama dikembalikan dulu, lalu stok baru dikurangi.
-     *
-     * @return float Subtotal biaya peralatan yang baru
-     */
-    public function replace(Reservation $reservation, array $items): float
-    {
-        return DB::transaction(function () use ($reservation, $items) {
-            $this->release($reservation);
+    // Mengganti daftar peralatan ketika reservasi diperbarui
+    public function replace(
+        Reservation $reservation,
+        array $items
+    ): float {
 
+        return DB::transaction(function () use (
+            $reservation,
+            $items
+        ) {
+
+            // Menyimpan tarif sebelumnya agar biaya tetap konsisten
+            $previousRates = $this->rates($reservation);
+
+            // Menghapus daftar peralatan lama
             DB::table('equipment_reservation')
                 ->where('reservation_id', $reservation->id)
                 ->delete();
 
-            return $this->reserve($reservation, $items);
+            // Memeriksa dan menyimpan pilihan peralatan yang baru
+            return $this->reserve(
+                $reservation,
+                $items,
+                $previousRates
+            );
         });
     }
 
-    /**
-     * Peralatan yang saat ini masih ditahan reservasi: [equipment_id => jumlah].
-     */
-    public function heldQuantities(?Reservation $reservation): array
+    // Mengambil jumlah peralatan yang tercatat pada reservasi
+    public function quantities(Reservation $reservation): array
     {
-        if (! $reservation?->exists) {
-            return [];
-        }
-
         return DB::table('equipment_reservation')
             ->where('reservation_id', $reservation->id)
-            ->whereNull('dikembalikan_pada')
             ->pluck('jumlah', 'equipment_id')
-            ->map(fn ($quantity) => (int) $quantity)
+            ->map(fn($quantity) => (int) $quantity)
             ->all();
     }
 
-    /**
-     * Total biaya peralatan yang tercatat pada reservasi.
-     */
+    // Mengambil tarif peralatan saat reservasi dibuat
+    public function rates(Reservation $reservation): array
+    {
+        return DB::table('equipment_reservation')
+            ->where('reservation_id', $reservation->id)
+            ->pluck('tarif', 'equipment_id')
+            ->all();
+    }
+
+    // Menghitung total biaya penyewaan peralatan
     public function subtotal(Reservation $reservation): float
     {
-        return round((float) DB::table('equipment_reservation')
-            ->where('reservation_id', $reservation->id)
-            ->selectRaw('COALESCE(SUM(jumlah * tarif), 0) as total')
-            ->value('total'), 2);
+        return round(
+            (float) DB::table('equipment_reservation')
+                ->where('reservation_id', $reservation->id)
+                ->selectRaw(
+                    'COALESCE(SUM(jumlah * tarif), 0) as total'
+                )
+                ->value('total'),
+            2
+        );
     }
 }
