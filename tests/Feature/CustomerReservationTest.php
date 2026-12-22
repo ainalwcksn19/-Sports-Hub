@@ -585,4 +585,47 @@ class CustomerReservationTest extends TestCase
                 ->exists()
         );
     }
+
+    // Menguji perbedaan label pembayaran gagal dan dibatalkan
+    public function test_payment_labels_distinguish_cancelled_and_failed(): void
+    {
+        // Menyiapkan reservasi yang pembayarannya dibatalkan
+        $cancelled = $this->createReservation([
+            'status' => 'batal',
+        ]);
+
+        $this->createPayment($cancelled, [
+            'status' => 'gagal',
+            'gateway_status' => 'cancel',
+        ]);
+
+        // Menyiapkan reservasi dengan pembayaran gagal
+        $failed = $this->createReservation([
+            'status' => 'kedaluwarsa',
+        ]);
+
+        $this->createPayment($failed, [
+            'status' => 'gagal',
+            'gateway_status' => 'deny',
+        ]);
+
+        // Memeriksa label pembayaran yang dibatalkan
+        $this->actingAs($this->user)
+            ->get(route('reservations.index', [
+                'search' => '#' . $cancelled->id,
+            ]))
+            ->assertOk()
+            ->assertSee('Dibatalkan')
+            ->assertDontSee('Tidak Berhasil');
+
+        // Memeriksa label pembayaran yang gagal
+        $this->get(route('reservations.index', [
+            'search' => '#' . $failed->id,
+        ]))
+            ->assertOk()
+            ->assertSee('Tidak Berhasil')
+            ->assertDontSee('Dibatalkan');
+
+        Http::assertNothingSent();
+    }
 }

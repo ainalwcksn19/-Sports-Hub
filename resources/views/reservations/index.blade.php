@@ -14,7 +14,7 @@
       </h1>
 
       <a href="{{ route('fields.index') }}" class="rounded-lg bg-[#FACC15] px-4 py-2.5 text-sm font-semibold
-                          text-black transition hover:bg-[#EAB308]">
+                                text-black transition hover:bg-[#EAB308]">
 
         Booking Lapangan
 
@@ -49,9 +49,9 @@
 
           <input type="text" id="search" name="search" value="{{ $filters['search'] ?? '' }}"
             placeholder="Nama lapangan atau nomor reservasi" maxlength="100" class="w-full rounded-lg border border-gray-300
-                                      px-3.5 py-2.5 text-sm outline-none
-                                      transition focus:border-[#FACC15]
-                                      focus:ring-2 focus:ring-[#FACC15]/30">
+                                            px-3.5 py-2.5 text-sm outline-none
+                                            transition focus:border-[#FACC15]
+                                            focus:ring-2 focus:ring-[#FACC15]/30">
 
           @error('search')
             <p class="mt-1 text-xs text-red-600">
@@ -70,9 +70,9 @@
           </label>
 
           <select id="status" name="status" class="w-full rounded-lg border border-gray-300
-                                       bg-white px-3.5 py-2.5 text-sm outline-none
-                                       transition focus:border-[#FACC15]
-                                       focus:ring-2 focus:ring-[#FACC15]/30">
+                                             bg-white px-3.5 py-2.5 text-sm outline-none
+                                             transition focus:border-[#FACC15]
+                                             focus:ring-2 focus:ring-[#FACC15]/30">
 
             <option value="">
               Semua Status
@@ -101,16 +101,16 @@
         <div class="flex gap-2">
 
           <button type="submit" class="rounded-lg bg-[#FACC15] px-4 py-2.5
-                                       text-sm font-semibold text-black
-                                       hover:bg-[#EAB308]">
+                                             text-sm font-semibold text-black
+                                             hover:bg-[#EAB308]">
 
             Cari
 
           </button>
 
           <a href="{{ route('reservations.index') }}" class="rounded-lg border border-gray-300
-                                  px-4 py-2.5 text-sm font-semibold
-                                  hover:border-black">
+                                        px-4 py-2.5 text-sm font-semibold
+                                        hover:border-black">
 
             Reset
 
@@ -156,48 +156,82 @@
               => 'bg-gray-100 text-gray-700',
             };
 
-            // Menentukan informasi pembayaran
+            // Menentukan informasi pembayaran berdasarkan status transaksi
             $paymentLabel = match (true) {
 
+              // Pembayaran yang memerlukan pemeriksaan admin
               $payment?->status === 'perlu_tinjau'
               => 'Perlu Ditinjau',
 
+              // Pembayaran yang telah berhasil diverifikasi
               $payment?->status === 'lunas'
               => 'Lunas',
 
+              // Transaksi atau sesi pembayaran yang dibatalkan
+              $payment?->status === 'gagal'
+              && in_array(
+                $payment->gateway_status,
+                ['cancel', 'snap_cancelled'],
+                true
+              )
+              => 'Dibatalkan',
+
+              // Pembayaran yang gagal diproses
               $payment?->status === 'gagal'
               => 'Tidak Berhasil',
 
+              // Pembayaran yang melewati batas waktu
               $payment?->status === 'kedaluwarsa'
               => 'Kedaluwarsa',
 
+              // Pembayaran reservasi offline dikelola oleh admin
               $reservation->sumber === 'offline'
               => 'Dikelola Admin',
 
+              // Reservasi yang dibatalkan sebelum membuat pembayaran
               $status === 'batal'
               => 'Tidak Dibayar',
 
+              // Reservasi yang melewati batas pembayaran
               $status === 'kedaluwarsa'
               => 'Kedaluwarsa',
 
+              // Transaksi yang masih diverifikasi setelah batas pembayaran
               $payment?->status === 'menunggu'
               && $reservation->batas_pembayaran
               && $reservation->batas_pembayaran
                 ->lessThanOrEqualTo(now())
               => 'Memeriksa Pembayaran',
 
+              // Pembayaran yang belum diselesaikan pelanggan
               default
               => 'Belum Lunas',
+            };
+
+            // Menentukan warna informasi pembayaran
+            $paymentClass = match ($paymentLabel) {
+
+              'Lunas'
+              => 'text-green-700',
+
+              'Dibatalkan', 'Tidak Berhasil'
+              => 'text-red-600',
+
+              'Belum Lunas', 'Memeriksa Pembayaran', 'Perlu Ditinjau'
+              => 'text-yellow-700',
+
+              default
+              => 'text-gray-600',
             };
 
           @endphp
 
           <article class="flex flex-col overflow-hidden rounded-xl
-                                            border border-gray-200 bg-white shadow-sm">
+                                                              border border-gray-200 bg-white shadow-sm">
 
             {{-- Nomor dan status reservasi --}}
             <div class="flex flex-wrap items-center justify-between
-                                            gap-2 border-b border-gray-100 px-5 py-4">
+                                                              gap-2 border-b border-gray-100 px-5 py-4">
 
               <p class="text-sm font-semibold">
 
@@ -206,7 +240,7 @@
               </p>
 
               <span class="rounded-full px-3 py-1 text-xs
-                                                 font-semibold {{ $statusClass }}">
+                                                                   font-semibold {{ $statusClass }}">
 
                 {{ $statusLabels[$status] ?? $status }}
 
@@ -220,7 +254,7 @@
               <div class="flex items-start gap-4">
 
                 <img src="{{ $reservation->field->photo_url }}" alt="{{ $reservation->field->nama }}" class="h-20 w-24 rounded-lg border
-                                                   border-gray-200 object-cover">
+                                                                     border-gray-200 object-cover">
 
                 <div class="min-w-0 flex-1">
 
@@ -264,8 +298,8 @@
 
               {{-- Informasi biaya dan pembayaran --}}
               <div class="mt-5 flex flex-wrap items-center
-                                                justify-between gap-3 border-t
-                                                border-gray-100 pt-4">
+                                                                  justify-between gap-3 border-t
+                                                                  border-gray-100 pt-4">
 
                 <div>
 
@@ -292,10 +326,8 @@
                     Pembayaran
                   </p>
 
-                  <p class="mt-1 text-sm font-semibold
-                                                {{ $payment?->status === 'lunas'
-          ? 'text-green-700'
-          : 'text-gray-700' }}">
+                  {{-- Menampilkan informasi status pembayaran --}}
+                  <p class="mt-1 text-sm font-semibold {{ $paymentClass }}">
 
                     {{ $paymentLabel }}
 
@@ -309,8 +341,8 @@
               <div class="mt-auto flex flex-wrap gap-2 pt-5">
 
                 <a href="{{ route('booking.show', $reservation) }}" class="flex-1 rounded-lg border border-gray-300
-                                                  px-4 py-2.5 text-center text-sm font-semibold
-                                                  hover:border-black">
+                                                                    px-4 py-2.5 text-center text-sm font-semibold
+                                                                    hover:border-black">
 
                   Lihat Detail
 
@@ -319,9 +351,9 @@
                 @if ($reservation->canCancelOnline())
 
                   <a href="{{ route('booking.show', $reservation) }}" class="flex-1 rounded-lg bg-[#FACC15]
-                                                          px-4 py-2.5 text-center text-sm
-                                                          font-semibold text-black
-                                                          hover:bg-[#EAB308]">
+                                                                                  px-4 py-2.5 text-center text-sm
+                                                                                  font-semibold text-black
+                                                                                  hover:bg-[#EAB308]">
 
                     Lanjutkan Pembayaran
 
@@ -347,9 +379,9 @@
                       @csrf
 
                       <button type="submit" class="w-full rounded-lg border
-                                                                       border-gray-300 px-3 py-2.5
-                                                                       text-sm font-semibold
-                                                                       hover:border-black">
+                                                                                                           border-gray-300 px-3 py-2.5
+                                                                                                           text-sm font-semibold
+                                                                                                           hover:border-black">
 
                         Cek Status Pembayaran
 
@@ -370,7 +402,7 @@
 
         {{-- Tampilan ketika tidak ada riwayat reservasi --}}
         <div class="rounded-xl border border-dashed border-gray-300
-                                    bg-white px-6 py-12 text-center md:col-span-2">
+                                                bg-white px-6 py-12 text-center md:col-span-2">
 
           <h2 class="text-lg font-semibold">
 
@@ -385,8 +417,8 @@
           </p>
 
           <a href="{{ route('fields.index') }}" class="mt-5 inline-block rounded-lg bg-[#FACC15]
-                                      px-4 py-2.5 text-sm font-semibold
-                                      text-black hover:bg-[#EAB308]">
+                                                  px-4 py-2.5 text-sm font-semibold
+                                                  text-black hover:bg-[#EAB308]">
 
             Pilih Lapangan
 

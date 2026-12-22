@@ -6,9 +6,9 @@
 
   <div class="mx-auto max-w-4xl">
 
-    {{-- Judul halaman --}}
+    {{-- Judul halaman detail reservasi --}}
     <h1 class="mb-6 border-l-4 border-[#FACC15] pl-3 text-2xl font-bold">
-      Konfirmasi Booking
+      Detail Reservasi
     </h1>
 
     {{-- Informasi status reservasi --}}
@@ -420,8 +420,8 @@
 
         {{-- Kembali ke riwayat reservasi pelanggan --}}
         <a href="{{ route('reservations.index') }}" class="mt-3 block w-full rounded-lg border border-gray-300
-              px-4 py-3 text-center text-sm font-semibold
-              hover:border-black">
+                px-4 py-3 text-center text-sm font-semibold
+                hover:border-black">
 
           Kembali ke Reservasi Saya
 
