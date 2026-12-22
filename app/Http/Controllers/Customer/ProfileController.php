@@ -4,32 +4,34 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
     public function show()
     {
-        $user    = Auth::user();
-        $customer = $user->customer;
+        $user = $this->authenticatedUser();
+        $customer = $this->resolveCustomer($user);
 
         return view('customer.profile', compact('user', 'customer'));
     }
 
     public function update(Request $request)
     {
-        $user      = Auth::user();
-        $customer  = $user->customer;
+        $user = $this->authenticatedUser();
+        $customer = $this->resolveCustomer($user);
 
         $request->validate([
-            'nama'   => 'required|string|max:100',
-            'no_hp'  => 'required|string|max:20|unique:customers,no_hp,' . $customer->id,
-            'email'  => 'required|string|email|max:150|unique:users,email,' . $user->id,
-            'alamat' => 'nullable|string',
+            'nama'   => ['required', 'string', 'max:100'],
+            'no_hp'  => ['required', 'string', 'max:20', Rule::unique('customers', 'no_hp')->ignore($customer->id)],
+            'email'  => ['required', 'string', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'alamat' => ['nullable', 'string'],
         ]);
 
         try {
@@ -57,12 +59,12 @@ class ProfileController extends Controller
 
     public function updatePassword(Request $request)
     {
-        $user = Auth::user();
+        $user = $this->authenticatedUser();
 
         $request->validate([
-            'current_password'      => 'required',
-            'password'              => 'required|string|min:8|confirmed',
-            'password_confirmation' => 'required|string|min:8',
+            'current_password'      => ['required'],
+            'password'              => ['required', 'string', 'min:8', 'confirmed'],
+            'password_confirmation' => ['required', 'string', 'min:8'],
         ]);
 
         if (! Hash::check($request->current_password, $user->password)) {
@@ -72,5 +74,29 @@ class ProfileController extends Controller
         $user->update(['password' => Hash::make($request->password)]);
 
         return back()->with('success', 'Kata sandi berhasil diubah.');
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            abort(403, 'Pengguna tidak terautentikasi.');
+        }
+
+        return $user;
+    }
+
+    private function resolveCustomer(User $user): Customer
+    {
+        return $user->customer ?? Customer::firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'nama'  => $user->name,
+                'no_hp' => '',
+                'email' => $user->email,
+                'tipe'  => 'umum',
+            ]
+        );
     }
 }
