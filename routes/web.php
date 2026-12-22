@@ -20,6 +20,8 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 
 // Controller reservasi
 use App\Http\Controllers\Admin\ReservationController;
+use App\Http\Controllers\Customer\BookingController;
+use App\Http\Controllers\Customer\ReservationController as CustomerReservationController;
 
 // Controller EquipmentController
 use App\Http\Controllers\Admin\EquipmentController;
@@ -151,17 +153,31 @@ Route::middleware(['auth', 'role:pelanggan'])
 |--------------------------------------------------------------------------
 */
 
+
+/*
+|--------------------------------------------------------------------------
+| Route Booking Pelanggan
+|--------------------------------------------------------------------------
+| Digunakan untuk proses pemesanan lapangan dan pembayaran.
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
-    Route::get('/reservations', function () {
-        return view('placeholders.coming-soon', [
-            'layout' => 'layouts.app',
-            'module' => 'Reservasi Saya',
-            'detail' => 'Riwayat dan pengelolaan reservasi lapangan pribadi.',
-        ]);
-    })->name('reservations.index');
-});
+    // Riwayat reservasi pelanggan
+    Route::get('/reservations', [CustomerReservationController::class, 'index'])
+        ->name('reservations.index');
 
+    // Form booking lapangan
+    Route::get('/booking/{field}', [CustomerReservationController::class, 'create'])
+        ->name('booking.create');
+
+    // Proses penyimpanan booking
+    Route::post('/booking/{field}', [CustomerReservationController::class, 'store'])
+        ->name('booking.store');
+});
+});
 
 /*
 |--------------------------------------------------------------------------
