@@ -23,6 +23,8 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Customer\PaymentController;
 use App\Http\Controllers\Customer\ReservationController as CustomerReservationController;
+// Controller pembayaran admin
+use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 
 // Controller EquipmentController
 use App\Http\Controllers\Admin\EquipmentController;
@@ -247,12 +249,22 @@ Route::middleware(['auth', 'role:admin'])
             ->except(['show']);
 
 
-        // Placeholder modul pembayaran
-        Route::get('/payments', function () {
-            return view('placeholders.coming-soon', [
-                'layout' => 'layouts.admin',
-                'module' => 'Pembayaran',
-                'detail' => 'Data pembayaran reservasi.',
-            ]);
-        })->name('payments.index');
+        // Menampilkan daftar transaksi pembayaran
+        Route::get(
+            '/payments',
+            [AdminPaymentController::class, 'index']
+        )->name('payments.index');
+
+        // Menampilkan detail transaksi pembayaran
+        Route::get(
+            '/payments/{payment}',
+            [AdminPaymentController::class, 'show']
+        )->name('payments.show');
+
+        // Memeriksa status pembayaran melalui Midtrans
+        Route::post(
+            '/payments/{payment}/check',
+            [AdminPaymentController::class, 'check']
+        )->middleware('throttle:10,1')
+            ->name('payments.check');
     });
