@@ -21,6 +21,7 @@ class FieldController extends Controller
         return $this->index($request);
     }
 
+    // Menampilkan daftar lapangan yang tersedia
     public function index(Request $request)
     {
         $filters = $request->validate([
@@ -63,6 +64,7 @@ class FieldController extends Controller
         return view('fields.index', compact('fields', 'filters'));
     }
 
+    // Menampilkan halaman detail lapangan
     public function show(Field $field)
     {
         abort_unless($field->status === 'aktif', 404);

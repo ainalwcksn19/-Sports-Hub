@@ -10,9 +10,10 @@ use Illuminate\Http\Request;
 
 class FieldController extends Controller
 {
+    // Menampilkan daftar lapangan yang tersedia dalam format JSON
     public function index()
     {
-        $fields = Field::active()->orderBy('nama')->get()->map(fn (Field $field) => [
+        $fields = Field::active()->orderBy('nama')->get()->map(fn(Field $field) => [
             'id' => $field->id,
             'nama' => $field->nama,
             'jenis' => $field->jenis,
@@ -23,11 +24,12 @@ class FieldController extends Controller
         return response()->json(['data' => $fields]);
     }
 
+    // Menampilkan daftar slot waktu yang tersedia untuk lapangan tertentu pada tanggal tertentu dalam format JSON
     public function slots(Request $request, Field $field, FieldSlotService $service)
     {
         abort_unless($field->status === 'aktif', 404);
         $today = CarbonImmutable::now(config('fields.timezone'))->toDateString();
-        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today]]);
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . $today]]);
 
         return response()->json([
             'field_id' => $field->id,

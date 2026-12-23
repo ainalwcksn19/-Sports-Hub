@@ -32,8 +32,8 @@
         </div>
 
         <a href="{{ route('admin.fields.create') }}" class="inline-flex items-center justify-center rounded-lg bg-[#FACC15]
-                       px-4 py-2.5 text-sm font-semibold text-[#0A0A0A]
-                       shadow-xs transition-colors hover:bg-[#EAB308] whitespace-nowrap">
+                px-4 py-2.5 text-sm font-semibold text-[#0A0A0A]
+                shadow-xs transition-colors hover:bg-[#EAB308] whitespace-nowrap">
 
             + Tambah Lapangan
 
@@ -109,16 +109,16 @@
             <div class="flex items-end gap-2 lg:col-span-2">
 
                 <button type="submit" class="flex-1 cursor-pointer rounded-lg bg-[#0A0A0A]
-                               px-4 py-2.5 text-sm font-semibold text-white
-                               transition-colors hover:bg-neutral-800">
+                        px-4 py-2.5 text-sm font-semibold text-white
+                        transition-colors hover:bg-neutral-800">
 
                     Filter
 
                 </button>
 
                 <a href="{{ route('admin.fields.index') }}" class="rounded-lg border border-gray-300 bg-white
-                               px-4 py-2.5 text-sm font-semibold text-[#0A0A0A]
-                               transition-colors hover:border-[#0A0A0A]">
+                        px-4 py-2.5 text-sm font-semibold text-[#0A0A0A]
+                        transition-colors hover:border-[#0A0A0A]">
 
                     Reset
 
@@ -134,7 +134,7 @@
     @if ($errors->any())
 
         <div class="mb-4 rounded-lg border border-red-200 bg-red-50
-                            p-3 text-sm text-red-700">
+                    p-3 text-sm text-red-700">
 
             {{ $errors->first() }}
 
@@ -155,28 +155,24 @@
                 <thead class="border-b border-gray-200 bg-[#FAFAFA]">
 
                     <tr>
-                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase
-                                       tracking-wider text-gray-500">
+                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                             Lapangan
                         </th>
 
-                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase
-                                       tracking-wider text-gray-500">
+                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                             Jenis
                         </th>
 
-                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase
-                                       tracking-wider text-gray-500 whitespace-nowrap">
+                        <th
+                            class="px-6 py-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500 whitespace-nowrap">
                             Tarif / Jam
                         </th>
 
-                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase
-                                       tracking-wider text-gray-500">
+                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                             Status
                         </th>
 
-                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase
-                                       tracking-wider text-gray-500">
+                        <th class="px-6 py-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                             Aksi
                         </th>
                     </tr>
@@ -223,8 +219,7 @@
 
                                 @if ($field->status === 'aktif')
 
-                                    <span class="inline-flex items-center gap-1.5
-                                                             text-sm font-semibold text-emerald-600">
+                                    <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600">
 
                                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
 
@@ -234,8 +229,7 @@
 
                                 @else
 
-                                    <span class="inline-flex items-center gap-1.5
-                                                             text-sm font-medium text-gray-500">
+                                    <span class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500">
 
                                         <span class="h-1.5 w-1.5 rounded-full bg-gray-400"></span>
 
@@ -253,16 +247,16 @@
                                 <div class="flex items-center gap-2">
 
                                     <a href="{{ route('admin.fields.show', $field) }}" class="rounded-md border border-gray-300 bg-white
-                                                       px-3 py-1 text-xs font-semibold text-[#0A0A0A]
-                                                       transition-colors hover:border-[#0A0A0A]">
+                                                px-3 py-1 text-xs font-semibold text-[#0A0A0A]
+                                                transition-colors hover:border-[#0A0A0A]">
 
                                         Detail
 
                                     </a>
 
                                     <a href="{{ route('admin.fields.edit', $field) }}" class="rounded-md border border-gray-300 bg-white
-                                                       px-3 py-1 text-xs font-semibold text-[#0A0A0A]
-                                                       transition-colors hover:border-[#FACC15]">
+                                                px-3 py-1 text-xs font-semibold text-[#0A0A0A]
+                                                transition-colors hover:border-[#FACC15]">
 
                                         Ubah
 
@@ -276,9 +270,9 @@
                                         @method('DELETE')
 
                                         <button type="submit" class="cursor-pointer rounded-md border
-                                                           border-red-200 bg-red-50 px-3 py-1
-                                                           text-xs font-semibold text-red-600
-                                                           transition-colors hover:bg-red-100">
+                                                border-red-200 bg-red-50 px-3 py-1
+                                                text-xs font-semibold text-red-600
+                                                transition-colors hover:bg-red-100">
 
                                             Hapus
 
@@ -314,8 +308,7 @@
         </div>
 
         {{-- Informasi jumlah data dan navigasi paginasi --}}
-        <div class="flex flex-col gap-3 border-t border-gray-100
-                        px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-3 border-t border-gray-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
 
             <p class="text-xs text-gray-500">
                 Total {{ $fields->total() }} lapangan

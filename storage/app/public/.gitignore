@@ -1,2 +1,11 @@
 *
 !.gitignore
+!fields/
+
+fields/*
+!fields/lapangan_badminton.webp
+!fields/lapangan_basket.jpg
+!fields/lapangan_futsal.jpg
+!fields/lapangan_futsal2.jpeg
+!fields/lapangan_mini_soccer.jpg
+!fields/lapangan_voli.jpg
