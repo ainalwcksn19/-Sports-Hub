@@ -22,7 +22,6 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 
 // Controller reservasi
 use App\Http\Controllers\Admin\ReservationController;
-use App\Http\Controllers\Customer\BookingController;
 use App\Http\Controllers\Customer\ReservationController as CustomerReservationController;
 
 // Controller EquipmentController
@@ -55,11 +54,8 @@ Route::get('/home', function () {
 })->name('home');
 
 // Halaman lokasi dan kontak
-Route::view('/lokasi-kontak', 'placeholders.coming-soon', [
-    'layout' => 'layouts.app',
-    'title' => 'Lokasi & Kontak · Sports Hub',
-    'module' => 'Lokasi & Kontak',
-    'detail' => 'Informasi lokasi dan kontak pengelola lapangan.',
+Route::view('/lokasi-kontak', 'customer.location', [
+    'title' => 'Lokasi & Kontak · SportHub',
 ])->name('contact');
 
 
@@ -186,7 +182,6 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
     // Proses penyimpanan booking
     Route::post('/booking/{field}', [CustomerReservationController::class, 'store'])
         ->name('booking.store');
-});
 });
 
 /*

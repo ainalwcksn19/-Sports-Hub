@@ -38,7 +38,7 @@
             </div>
 
             {{-- Kolom Tengah: Menu Navigasi Desktop --}}
-            <nav class="hidden lg:flex items-center justify-center gap-8" aria-label="Navigasi utama">
+            <nav class="hidden lg:flex items-center justify-center gap-8 h-full" aria-label="Navigasi utama">
                 @if (Route::has('fields.index'))
                     @php $fieldsActive = request()->routeIs('landing', 'fields.*'); @endphp
                     <a href="{{ route('fields.index') }}"
@@ -66,12 +66,8 @@
                 @if (Route::has('contact'))
                     @php $contactActive = request()->routeIs('contact'); @endphp
                     <a href="{{ route('contact') }}"
-                        class="relative inline-flex items-center py-2 text-sm whitespace-nowrap transition-colors {{ $contactActive ? 'text-[#0A0A0A] font-semibold' : 'text-gray-500 hover:text-[#0A0A0A] font-medium' }}">
+                        class="inline-flex items-center h-full text-sm whitespace-nowrap border-b-2 transition-colors {{ $contactActive ? 'text-[#CA8A04] font-semibold border-[#FACC15]' : 'text-gray-500 hover:text-[#0A0A0A] font-medium border-transparent' }}">
                         Lokasi &amp; Kontak
-                        @if ($contactActive)
-                            <span class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#FACC15]"
-                                aria-hidden="true"></span>
-                        @endif
                     </a>
                 @endif
             </nav>
@@ -91,7 +87,7 @@
                 @else
                     @if (auth()->user()->role === 'pelanggan')
                         <a href="{{ route('customer.profile') }}" title="{{ auth()->user()->name }}"
-                            class="inline-flex items-center gap-1.5 text-sm whitespace-nowrap transition-colors {{ request()->routeIs('customer.profile*') ? 'text-[#CA8A04] font-semibold' : 'text-[#0A0A0A] hover:text-[#CA8A04] font-medium' }}">
+                            class="inline-flex items-center gap-1.5 text-sm whitespace-nowrap transition-colors {{ request()->routeIs('customer.profile*') ? 'text-[#CA8A04] font-semibold' : 'text-neutral-700 hover:text-[#CA8A04] font-medium' }}">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                                 stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0" aria-hidden="true">
                                 <circle cx="12" cy="8" r="4" />
@@ -145,7 +141,7 @@
 
             @if (Route::has('contact'))
                 <a href="{{ route('contact') }}"
-                    class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('contact') ? 'bg-yellow-50 text-[#0A0A0A] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0A0A0A]' }}">
+                    class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('contact') ? 'bg-yellow-50 text-[#CA8A04] font-semibold border-b-2 border-[#FACC15]' : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0A0A0A]' }}">
                     Lokasi &amp; Kontak
                 </a>
             @endif
@@ -163,7 +159,7 @@
                 @else
                     @if (auth()->user()->role === 'pelanggan')
                         <a href="{{ route('customer.profile') }}"
-                            class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('customer.profile*') ? 'bg-yellow-50 text-[#CA8A04] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-[#0A0A0A] hover:bg-gray-50 hover:text-[#CA8A04]' }}">
+                            class="block px-3 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('customer.profile*') ? 'bg-yellow-50 text-[#CA8A04] font-semibold border-l-2 border-[#FACC15]' : 'font-medium text-neutral-700 hover:bg-gray-50 hover:text-[#CA8A04]' }}">
                             Profil Saya
                         </a>
                     @else
