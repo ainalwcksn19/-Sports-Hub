@@ -13,6 +13,7 @@ use App\Http\Controllers\Auth\RegisterController;
 // Controller pelanggan
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Admin\CustomerController;
+use App\Http\Controllers\Admin\DashboardController;
 
 // Controller lapangan
 use App\Http\Controllers\FieldController;
@@ -178,13 +179,11 @@ Route::middleware(['auth', 'role:admin'])
     ->group(function () {
 
         // Dashboard admin
-        Route::get('/dashboard', function () {
-            return view('placeholders.coming-soon', [
-                'layout' => 'layouts.admin',
-                'module' => 'Dashboard Admin',
-                'detail' => 'Ringkasan statistik sistem reservasi lapangan.',
-            ]);
-        })->name('dashboard');
+        Route::get('/', [DashboardController::class, 'index'])
+            ->name('dashboard');
+
+        // Alamat lama tetap bisa dibuka
+        Route::redirect('/dashboard', '/admin');
 
 
         // CRUD pelanggan
