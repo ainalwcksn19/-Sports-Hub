@@ -65,6 +65,7 @@ class FieldController extends Controller
         return view('admin.fields.edit', compact('field'));
     }
 
+    // Menyimpan perubahan data lapangan
     public function update(Request $request, Field $field)
     {
         $data = $this->validated($request, $field);
@@ -85,6 +86,7 @@ class FieldController extends Controller
         return redirect()->route('admin.fields.index')->with('success', 'Data lapangan berhasil diperbarui.');
     }
 
+    // Menghapus lapangan, hanya jika tidak ada reservasi terkait
     public function destroy(Field $field)
     {
         try {
@@ -110,6 +112,7 @@ class FieldController extends Controller
         return redirect()->route('admin.fields.index')->with('success', 'Lapangan berhasil dihapus.');
     }
 
+    // Aturan validasi, dipakai bersama oleh store dan update
     private function validated(Request $request, ?Field $field = null): array
     {
         $nameRule = Rule::unique('fields', 'nama');

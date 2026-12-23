@@ -3,8 +3,7 @@
 @section('content')
 
   {{-- Judul halaman dan navigasi kembali ke daftar lapangan --}}
-  <div class="mb-7 flex flex-col gap-4 sm:flex-row
-                  sm:items-center sm:justify-between">
+  <div class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
     <div class="flex items-start gap-3.5">
 
@@ -25,9 +24,9 @@
 
     {{-- Tombol menuju halaman pengelolaan lapangan --}}
     <a href="{{ route('admin.fields.index') }}" class="inline-flex items-center justify-center rounded-lg
-                     border border-gray-300 bg-white px-4 py-2
-                     text-sm font-semibold text-[#0A0A0A]
-                     transition-colors hover:border-[#0A0A0A] whitespace-nowrap">
+        border border-gray-300 bg-white px-4 py-2
+        text-sm font-semibold text-[#0A0A0A]
+        transition-colors hover:border-[#0A0A0A] whitespace-nowrap">
 
       Kembali
 

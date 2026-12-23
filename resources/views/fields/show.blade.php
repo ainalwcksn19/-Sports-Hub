@@ -10,32 +10,26 @@
 
       {{-- Menampilkan foto lapangan --}}
       <img src="{{ $field->photo_url }}" alt="{{ $field->nama }}" class="aspect-video w-full rounded-2xl
-                         border border-gray-200 object-cover">
+        border border-gray-200 object-cover">
 
       {{-- Informasi nama, jenis, tarif, dan jam operasional --}}
       <div class="mt-5 rounded-2xl border border-gray-200
-                          bg-white p-6 shadow-xs">
+          bg-white p-6 shadow-xs">
 
         {{-- Label jenis olahraga --}}
         <span class="rounded-full bg-[#FEF9C3] px-3 py-1
-                               text-xs font-semibold text-[#854D0E]">
-
+          text-xs font-semibold text-[#854D0E]">
           {{ $field->jenis }}
-
         </span>
 
         {{-- Nama lapangan --}}
         <h1 class="mt-3 text-3xl font-bold tracking-tight text-[#0A0A0A]">
-
           {{ $field->nama }}
-
         </h1>
 
         {{-- Tarif penyewaan lapangan --}}
         <p class="mt-2 text-sm text-gray-500">
-
           Tarif sewa
-
         </p>
 
         <p class="mt-1 text-2xl font-bold text-[#0A0A0A]">
@@ -43,16 +37,14 @@
           Rp{{ number_format((float) $field->tarif_per_jam, 0, ',', '.') }}
 
           <span class="text-sm font-normal text-gray-500">
-
             / jam
-
           </span>
 
         </p>
 
-        {{-- Jam operasional berdasarkan konfigurasi aplikasi --}}
+        {{-- Jam operasional --}}
         <p class="mt-5 border-t border-gray-100 pt-4
-                            text-sm text-gray-600">
+            text-sm text-gray-600">
 
           Jam operasional:
 
@@ -76,7 +68,7 @@
       data-booking-url="{{ Route::has('booking.create')
     ? route('booking.create', $field)
     : '' }}" class="overflow-hidden rounded-2xl border
-                     border-gray-200 bg-white shadow-xs">
+      border-gray-200 bg-white shadow-xs">
 
       <div class="h-1.5 w-full bg-[#FACC15]"></div>
 
@@ -84,15 +76,11 @@
 
         {{-- Judul pemilihan jadwal --}}
         <h2 class="text-xl font-bold tracking-tight text-[#0A0A0A]">
-
           Pilih Jadwal Bermain
-
         </h2>
 
         <p class="mt-1 text-sm text-gray-500">
-
           Pilih tanggal dan slot berurutan sesuai durasi.
-
         </p>
 
         {{-- Pemilihan tanggal dan tombol memperbarui jadwal --}}
@@ -101,38 +89,32 @@
           <div class="min-w-0 flex-1">
 
             <label for="booking-date" class="mb-1.5 block text-xs font-semibold text-neutral-800">
-
               Tanggal Bermain
-
             </label>
 
             {{-- Vue.js menghubungkan input tanggal dengan data date --}}
             <input id="booking-date" type="date" v-model="date" :min="today" class="block w-full rounded-lg border
-                                     border-gray-300 bg-white px-3.5 py-2.5
-                                     text-sm text-[#0A0A0A] focus:outline-none
-                                     focus:border-[#FACC15] focus:ring-2
-                                     focus:ring-[#FACC15]/30 transition">
+              border-gray-300 bg-white px-3.5 py-2.5
+              text-sm text-[#0A0A0A] focus:outline-none
+              focus:border-[#FACC15] focus:ring-2
+              focus:ring-[#FACC15]/30 transition">
 
           </div>
 
           {{-- Mengambil kembali ketersediaan jadwal melalui REST API --}}
           <button type="button" v-on:click="loadSlots" :disabled="loading" class="cursor-pointer rounded-lg border
-                                 border-gray-300 bg-white px-4 py-2.5
-                                 text-sm font-semibold text-[#0A0A0A]
-                                 transition-colors hover:border-[#0A0A0A]
-                                 disabled:cursor-not-allowed disabled:opacity-50">
-
+            border-gray-300 bg-white px-4 py-2.5
+            text-sm font-semibold text-[#0A0A0A]
+            transition-colors hover:border-[#0A0A0A]
+            disabled:cursor-not-allowed disabled:opacity-50">
             Perbarui
-
           </button>
 
         </div>
 
         {{-- Menampilkan pesan selama data jadwal dimuat --}}
         <div v-if="loading" class="mt-5 rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
-
           Memuat jadwal...
-
         </div>
 
         {{-- Menampilkan pesan jika pengambilan data jadwal gagal --}}
@@ -147,28 +129,21 @@
 
             <span class="inline-flex items-center gap-1.5">
 
-              <span class="h-3 w-3 rounded-sm border
-                                           border-gray-300 bg-white">
+              <span class="h-3 w-3 rounded-sm border border-gray-300 bg-white">
               </span>
-
               Tersedia
-
             </span>
 
             <span class="inline-flex items-center gap-1.5">
 
               <span class="h-3 w-3 rounded-sm bg-[#FACC15]"></span>
-
               Dipilih
-
             </span>
 
             <span class="inline-flex items-center gap-1.5">
 
               <span class="h-3 w-3 rounded-sm bg-gray-200"></span>
-
               Terisi / Lewat
-
             </span>
 
           </div>
@@ -179,14 +154,14 @@
             <button type="button" v-for="(slot, i) in slots" :key="slot.jam_mulai" :disabled="slot.status !== 'tersedia'"
               :aria-pressed="selected.includes(i)" v-on:click="choose(i)"
               :class="slot.status !== 'tersedia'
-                                  ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
-                                  : selected.includes(i)
-                                      ? 'bg-[#FACC15] text-[#0A0A0A] border-[#FACC15]'
-                                      : 'bg-white border-gray-300 text-neutral-700 hover:border-[#FACC15] cursor-pointer'" class="rounded-lg border p-3 text-center
-                                     text-xs font-semibold transition-colors
-                                     focus-visible:outline-none
-                                     focus-visible:ring-2
-                                     focus-visible:ring-[#FACC15]/30">
+                                    ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                                    : selected.includes(i)
+                                        ? 'bg-[#FACC15] text-[#0A0A0A] border-[#FACC15]'
+                                        : 'bg-white border-gray-300 text-neutral-700 hover:border-[#FACC15] cursor-pointer'" class="rounded-lg border p-3 text-center
+                                        text-xs font-semibold transition-colors
+                                        focus-visible:outline-none
+                                        focus-visible:ring-2
+                                        focus-visible:ring-[#FACC15]/30">
 
               {{-- Waktu mulai slot --}}
               <span class="block" v-text="slot.jam_mulai"></span>
@@ -208,9 +183,7 @@
           <div class="flex justify-between gap-3 text-sm">
 
             <span class="text-gray-500">
-
               Jadwal
-
             </span>
 
             <span class="font-semibold text-[#0A0A0A]" v-text="range || 'Belum dipilih'">
@@ -222,9 +195,7 @@
           <div class="flex justify-between text-sm">
 
             <span class="text-gray-500">
-
               Durasi
-
             </span>
 
             <span class="font-semibold text-[#0A0A0A]" v-text="selected.length + ' jam'">
@@ -236,9 +207,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
 
             <span class="text-sm font-semibold text-[#0A0A0A]">
-
               Estimasi biaya lapangan
-
             </span>
 
             <span class="text-xl font-bold text-[#0A0A0A]" v-text="money(selected.length * price)">
@@ -248,35 +217,26 @@
 
           {{-- Tautan booking aktif ketika jadwal dan route tersedia --}}
           <a v-if="bookingLink" :href="bookingLink" class="block rounded-lg bg-[#FACC15]
-                                 px-5 py-3 text-center text-sm font-semibold
-                                 text-[#0A0A0A] transition-colors hover:bg-[#EAB308]">
-
+            px-5 py-3 text-center text-sm font-semibold
+            text-[#0A0A0A] transition-colors hover:bg-[#EAB308]">
             Lanjutkan Booking
-
           </a>
 
           {{-- Tombol tidak aktif ketika booking belum dapat dilakukan --}}
           <button v-else type="button" disabled class="w-full cursor-not-allowed rounded-lg
-                                 bg-gray-100 px-5 py-3 text-sm font-semibold
-                                 text-gray-500">
-
+            bg-gray-100 px-5 py-3 text-sm font-semibold
+            text-gray-500">
             Lanjutkan Booking
-
           </button>
 
           {{-- Informasi ketersediaan modul booking --}}
-          <p v-if="!bookingUrl" class="text-xs text-gray-500">
-
+          {{-- <p v-if="!bookingUrl" class="text-xs text-gray-500">
             Form booking akan aktif setelah modul reservasi terintegrasi.
-
-          </p>
+          </p> --}}
 
           {{-- Informasi mengenai konfirmasi jadwal dan biaya --}}
           <p class="text-xs leading-relaxed text-gray-500">
-
-            Jadwal dikonfirmasi kembali saat booking.
-            Biaya peralatan belum termasuk.
-
+            Jadwal dikonfirmasi kembali saat booking. Biaya peralatan belum termasuk.
           </p>
 
         </div>

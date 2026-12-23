@@ -4,7 +4,7 @@
 
   {{-- Judul halaman detail lapangan --}}
   <div class="mb-7 flex flex-col gap-4 sm:flex-row
-                  sm:items-center sm:justify-between">
+                    sm:items-center sm:justify-between">
 
     <div class="flex items-start gap-3.5">
 
@@ -27,20 +27,16 @@
     <div class="flex flex-wrap items-center gap-2">
 
       <a href="{{ route('admin.fields.index') }}" class="inline-flex items-center justify-center rounded-lg
-                         border border-gray-300 bg-white px-4 py-2
-                         text-sm font-semibold text-[#0A0A0A]
-                         transition-colors hover:border-[#0A0A0A]">
-
+        border border-gray-300 bg-white px-4 py-2
+        text-sm font-semibold text-[#0A0A0A]
+        transition-colors hover:border-[#0A0A0A]">
         Kembali
-
       </a>
 
       <a href="{{ route('admin.fields.edit', $field) }}" class="inline-flex items-center justify-center rounded-lg
-                         bg-[#FACC15] px-4 py-2 text-sm font-semibold
-                         text-[#0A0A0A] transition-colors hover:bg-[#EAB308]">
-
+        bg-[#FACC15] px-4 py-2 text-sm font-semibold
+        text-[#0A0A0A] transition-colors hover:bg-[#EAB308]">
         Edit Lapangan
-
       </a>
 
     </div>
@@ -49,7 +45,7 @@
 
   {{-- Card informasi utama lapangan --}}
   <div class="max-w-4xl overflow-hidden rounded-2xl border
-                  border-gray-200 bg-white shadow-xs">
+    border-gray-200 bg-white shadow-xs">
 
     <div class="h-1.5 w-full bg-[#FACC15]"></div>
 
@@ -59,7 +55,7 @@
       <div>
 
         <img src="{{ $field->photo_url }}" alt="{{ $field->nama }}" class="aspect-video w-full rounded-xl
-                             border border-gray-200 object-cover">
+          border border-gray-200 object-cover">
 
       </div>
 
@@ -119,23 +115,19 @@
             @if ($field->status === 'aktif')
 
               <span class="inline-flex items-center gap-1.5
-                                             text-sm font-semibold text-emerald-600">
+                  text-sm font-semibold text-emerald-600">
 
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-
                 Aktif
-
               </span>
 
             @else
 
               <span class="inline-flex items-center gap-1.5
-                                             text-sm font-medium text-gray-500">
+                  text-sm font-medium text-gray-500">
 
                 <span class="h-1.5 w-1.5 rounded-full bg-gray-400"></span>
-
                 Nonaktif
-
               </span>
 
             @endif

@@ -25,7 +25,7 @@ class FieldSlotService
         ) {
             throw new HttpException(
                 503,
-                'Jadwal belum tersedia. Modul reservasi masih dalam pengembangan.'
+                'Jadwal belum tersedia.'
             );
         }
 
