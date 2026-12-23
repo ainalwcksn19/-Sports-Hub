@@ -24,7 +24,7 @@
                     </a>
 
                     <button type="submit"
-                        class="px-4 py-2 bg-indigo-600 text-white rounded-md">
+                        class="px-4 py-2 bg-[#FACC15] text-[#0A0A0A] rounded-md">
                         Simpan Perubahan
                     </button>
 

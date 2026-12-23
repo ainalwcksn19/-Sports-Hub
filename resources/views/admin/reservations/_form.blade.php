@@ -1,78 +1,55 @@
-
 @csrf
 
 <div class="space-y-4">
 
     <!-- Pilih pelanggan -->
     <div>
-
         <label class="block text-sm font-medium mb-1">
             Pilih Pelanggan
         </label>
 
-        <select name="customer_id"
-            required
-            class="w-full border rounded-md px-3 py-2">
-
+        <select name="customer_id" required class="w-full border rounded-md px-3 py-2">
             <option value="">-- Pilih Pelanggan --</option>
 
             @foreach ($customers as $customer)
-
                 <option value="{{ $customer->id }}"
                     @selected(old('customer_id', $reservation->customer_id ?? '') == $customer->id)>
-
                     {{ $customer->nama }} - {{ $customer->no_hp }}
-
                 </option>
-
             @endforeach
-
         </select>
 
         @error('customer_id')
             <p class="text-red-600 text-sm">{{ $message }}</p>
         @enderror
-
     </div>
 
     <!-- Pilih lapangan -->
     <div>
-
         <label class="block text-sm font-medium mb-1">
             Pilih Lapangan
         </label>
 
-        <select name="field_id"
-            id="field_id"
-            required
-            class="w-full border rounded-md px-3 py-2">
-
+        <select name="field_id" id="field_id" required class="w-full border rounded-md px-3 py-2">
             <option value="">-- Pilih Lapangan --</option>
 
             @foreach ($fields as $field)
-
                 <option value="{{ $field->id }}"
                     data-rate="{{ $field->hourly_rate }}"
                     @selected(old('field_id', $reservation->field_id ?? '') == $field->id)>
-
                     {{ $field->display_name }}
                     - Rp {{ number_format($field->hourly_rate, 0, ',', '.') }}/jam
-
                 </option>
-
             @endforeach
-
         </select>
 
         @error('field_id')
             <p class="text-red-600 text-sm">{{ $message }}</p>
         @enderror
-
     </div>
 
     <!-- Tanggal -->
     <div>
-
         <label class="block text-sm font-medium mb-1">
             Tanggal Reservasi
         </label>
@@ -86,14 +63,12 @@
         @error('tanggal')
             <p class="text-red-600 text-sm">{{ $message }}</p>
         @enderror
-
     </div>
 
     <!-- Jam -->
     <div class="grid grid-cols-2 gap-4">
 
         <div>
-
             <label class="block text-sm font-medium mb-1">
                 Jam Mulai
             </label>
@@ -108,11 +83,9 @@
             @error('jam_mulai')
                 <p class="text-red-600 text-sm">{{ $message }}</p>
             @enderror
-
         </div>
 
         <div>
-
             <label class="block text-sm font-medium mb-1">
                 Jam Selesai
             </label>
@@ -127,23 +100,21 @@
             @error('jam_selesai')
                 <p class="text-red-600 text-sm">{{ $message }}</p>
             @enderror
-
         </div>
 
     </div>
-        <!-- Peralatan -->
+
+    <!-- Peralatan -->
     <x-equipment-picker :equipments="$equipments" :held="$held" />
 
-
     <!-- Estimasi biaya -->
-    <div class="bg-indigo-50 p-4 rounded-md">
+    <div class="bg-yellow-50 border border-[#FACC15] p-4 rounded-md">
 
-        <p class="text-sm text-indigo-800">
+        <p class="text-sm text-yellow-800">
             Estimasi total biaya:
         </p>
 
-        <h3 id="estimasi-biaya"
-            class="font-bold text-lg text-indigo-700">
+        <h3 id="estimasi-biaya" class="font-bold text-lg text-yellow-700">
             Rp 0
         </h3>
 
@@ -155,15 +126,11 @@
 
     <!-- Status -->
     <div>
-
         <label class="block text-sm font-medium mb-1">
             Status Reservasi
         </label>
 
-        <select name="status"
-            required
-            class="w-full border rounded-md px-3 py-2">
-
+        <select name="status" required class="w-full border rounded-md px-3 py-2">
             <option value="dipesan"
                 @selected(old('status', $reservation->status ?? 'dipesan') == 'dipesan')>
                 Dipesan
@@ -178,13 +145,11 @@
                 @selected(old('status', $reservation->status ?? '') == 'batal')>
                 Batal
             </option>
-
         </select>
 
         @error('status')
             <p class="text-red-600 text-sm">{{ $message }}</p>
         @enderror
-
     </div>
 
 </div>

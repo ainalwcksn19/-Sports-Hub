@@ -8,7 +8,7 @@
             </h2>
 
             <a href="{{ route('admin.reservations.create') }}"
-                class="px-4 py-2 bg-indigo-600 text-white rounded-md">
+                class="px-4 py-2 bg-[#FACC15] text-[#0A0A0A] rounded-md">
                 + Tambah Reservasi
             </a>
         </div>
@@ -87,7 +87,7 @@
                 <div class="flex items-end gap-2">
 
                     <button type="submit"
-                        class="bg-indigo-600 text-white px-4 py-2 rounded-md">
+                        class="bg-[#FACC15] text-[#0A0A0A] px-4 py-2 rounded-md">
                         Cari
                     </button>
 
@@ -151,7 +151,7 @@
                             <td class="p-3">
 
                                 @if ($reservation->status == 'dipesan')
-                                    <span class="bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                                    <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded">
                                         Dipesan
                                     </span>
 
@@ -171,7 +171,7 @@
                             <td class="p-3 whitespace-nowrap">
 
                                 <a href="{{ route('admin.reservations.edit', $reservation->id) }}"
-                                    class="text-blue-600">
+                                    class="text-yellow-600">
                                     Edit
                                 </a>
 

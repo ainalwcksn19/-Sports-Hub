@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\FieldController as AdminFieldController;
 // Controller reservasi
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Customer\ReservationController as CustomerReservationController;
+use App\Http\Controllers\Customer\PaymentController;
 
 // Controller EquipmentController
 use App\Http\Controllers\Admin\EquipmentController;
@@ -182,6 +183,10 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
     // Proses penyimpanan booking
     Route::post('/booking/{field}', [CustomerReservationController::class, 'store'])
         ->name('booking.store');
+
+    Route::post('/payment/{reservation}', [PaymentController::class, 'pay'])
+    ->middleware('auth')
+    ->name('payment.pay');
 });
 
 /*

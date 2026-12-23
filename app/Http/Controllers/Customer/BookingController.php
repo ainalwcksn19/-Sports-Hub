@@ -15,7 +15,6 @@ use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
 {
-    // Riwayat reservasi milik pelanggan yang login
     public function index()
     {
         $reservations = Reservation::with(['field', 'equipments'])
@@ -27,7 +26,6 @@ class BookingController extends Controller
         return view('customer.reservations.index', compact('reservations'));
     }
 
-    // Form booking + pilih peralatan
     public function create(Request $request, Field $field)
     {
         abort_unless($field->status === 'aktif', 404);
@@ -54,8 +52,7 @@ class BookingController extends Controller
         $customer = $this->customer();
         $this->validateSchedule($data);
 
-        DB::transaction(function () use ($data, $field, $customer, $stock) {
-            // Kunci lapangan supaya dua orang tidak bisa memesan jam yang sama
+        $reservation = DB::transaction(function () use ($data, $field, $customer, $stock) {
             $locked = Field::query()->lockForUpdate()->findOrFail($field->id);
 
             if ($locked->status !== 'aktif') {
@@ -88,9 +85,11 @@ class BookingController extends Controller
 
             $equipmentCost = $stock->reserve($reservation, $data['equipment'] ?? []);
             $reservation->update(['total_biaya' => $fieldCost + $equipmentCost]);
+
+            return $reservation;
         });
 
-        return redirect()->route('reservations.index')->with('success', 'Booking berhasil disimpan.');
+        return back()->with('bayar_id', $reservation->id);
     }
 
     private function customer()
@@ -101,7 +100,6 @@ class BookingController extends Controller
         return $customer;
     }
 
-    // Jam operasional, jam bulat, dan belum lewat
     private function validateSchedule(array $data): void
     {
         $open = sprintf('%02d:00', config('fields.opening_hour'));
