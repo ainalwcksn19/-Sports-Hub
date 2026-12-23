@@ -156,10 +156,10 @@ if (element) {
                         signal: controller.signal,
                     });
 
-                    // Modul reservasi belum tersedia
+                    // Menangani kondisi ketika layanan jadwal tidak tersedia
                     if (response.status === 503) {
                         throw new Error(
-                            'Jadwal belum tersedia. Modul reservasi masih dalam pengembangan.'
+                            'Jadwal belum tersedia. Silahkan coba kembali.'
                         );
                     }
 
@@ -169,11 +169,23 @@ if (element) {
                         );
                     }
 
+                    // Mengambil respons JSON dari API
                     const result = await response.json();
 
+                    // Mengonversi tarif lapangan menjadi angka
+                    const price = Number(result.tarif_per_jam);
+
+                    // Memastikan data jadwal valid
                     if (!Array.isArray(result.slots)) {
                         throw new Error(
                             'Data jadwal tidak valid.'
+                        );
+                    }
+
+                    // Memastikan tarif lapangan valid
+                    if (!Number.isFinite(price) || price <= 0) {
+                        throw new Error(
+                            'Tarif lapangan tidak valid.'
                         );
                     }
 
@@ -182,7 +194,9 @@ if (element) {
                         return;
                     }
 
+                    // Memperbarui jadwal dan tarif lapangan
                     this.slots = result.slots;
+                    this.price = price;
 
                 } catch (error) {
 
