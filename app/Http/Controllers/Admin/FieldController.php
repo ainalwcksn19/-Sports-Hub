@@ -129,7 +129,12 @@ class FieldController extends Controller
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'deskripsi' => 'nullable|string|max:2000',
             'fasilitas' => 'array',
-            'fasilitas.*' => ['required', 'distinct', Rule::in(config('fields.facilities'))],
+            'fasilitas.*' => [
+                'required',
+                'string',
+                'distinct',
+                Rule::in(config('fields.facilities')),
+            ],
             'status' => 'required|in:aktif,nonaktif',
         ]);
     }
