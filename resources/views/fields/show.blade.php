@@ -59,7 +59,7 @@
           Booking</button>
         <p v-if="!bookingUrl" class="text-xs text-gray-500">Form booking akan aktif setelah modul reservasi
           terintegrasi.</p>
-        <p class="text-xs text-gray-500">Jadwal dikonfirmasi kembali saat booking. Biaya peralatan belum termasuk.
+        <p class="text-xs text-gray-500">Jadwal dikonfirmasi kembali saat booking. Sewa peralatan dipilih di langkah berikutnya.
         </p>
       </div>
     </section>

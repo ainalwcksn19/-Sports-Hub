@@ -12,6 +12,7 @@ use App\Http\Controllers\Auth\RegisterController;
 
 // Controller pelanggan
 use App\Http\Controllers\Customer\ProfileController;
+use App\Http\Controllers\Customer\BookingController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
 
@@ -147,20 +148,20 @@ Route::middleware(['auth', 'role:pelanggan'])
 |--------------------------------------------------------------------------
 | Route Reservasi Pelanggan
 |--------------------------------------------------------------------------
-| Halaman riwayat reservasi pelanggan.
-| Sementara menggunakan placeholder.
+| Riwayat reservasi dan booking pelanggan.
 |--------------------------------------------------------------------------
 */
 
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
-    Route::get('/reservations', function () {
-        return view('placeholders.coming-soon', [
-            'layout' => 'layouts.app',
-            'module' => 'Reservasi Saya',
-            'detail' => 'Riwayat dan pengelolaan reservasi lapangan pribadi.',
-        ]);
-    })->name('reservations.index');
+    Route::get('/reservations', [BookingController::class, 'index'])
+        ->name('reservations.index');
+
+    Route::get('/booking/{field}', [BookingController::class, 'create'])
+        ->name('booking.create');
+
+    Route::post('/booking/{field}', [BookingController::class, 'store'])
+        ->name('booking.store');
 });
 
 
